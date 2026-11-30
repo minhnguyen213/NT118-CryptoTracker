@@ -1,3 +1,4 @@
+
 package com.example.cryptotracker;
 
 import android.os.Bundle;
@@ -8,13 +9,11 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -23,7 +22,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -47,47 +49,48 @@ public class MarketFragment extends Fragment {
     public View onCreateView(
             @NonNull LayoutInflater inflater,
             @Nullable ViewGroup container,
-            @Nullable Bundle savedInstanceState) {
-
+            @Nullable Bundle savedInstanceState
+    ) {
         View view = inflater.inflate(
                 R.layout.fragment_market,
                 container,
                 false
         );
 
-        // Ánh xạ giao diện
         rvCryptoList = view.findViewById(R.id.rvCryptoList);
         etSearch = view.findViewById(R.id.etSearch);
         swipeRefreshLayout = view.findViewById(R.id.swipeRefreshLayout);
 
-        // Nút quay về Home
-        ImageView btnBackMarket = view.findViewById(R.id.btnBackMarket);
-
-        btnBackMarket.setOnClickListener(v ->
-                Navigation.findNavController(v).navigate(R.id.homeFragment)
-        );
-
-        // Cấu hình danh sách
         swipeRefreshLayout.setEnabled(false);
 
         rvCryptoList.setLayoutManager(
                 new LinearLayoutManager(requireContext())
         );
 
+        // Giữ vị trí các dòng ổn định khi cập nhật giá
+        rvCryptoList.setItemAnimator(null);
+
         adapter = new CryptoAdapter(new ArrayList<>());
         rvCryptoList.setAdapter(adapter);
 
-        // Tìm kiếm coin
         etSearch.addTextChangedListener(new TextWatcher() {
 
             @Override
             public void beforeTextChanged(
-                    CharSequence s, int start, int count, int after) {
+                    CharSequence s,
+                    int start,
+                    int count,
+                    int after
+            ) {
             }
 
             @Override
             public void onTextChanged(
-                    CharSequence s, int start, int before, int count) {
+                    CharSequence s,
+                    int start,
+                    int before,
+                    int count
+            ) {
             }
 
             @Override
@@ -101,7 +104,7 @@ public class MarketFragment extends Fragment {
         return view;
     }
 
-    // Lấy dữ liệu từ SharedViewModel
+    // Lấy danh sách coin từ SharedViewModel
     private void fetchInitialDataFromCoinGecko() {
 
         SharedViewModel viewModel = new ViewModelProvider(
@@ -112,16 +115,22 @@ public class MarketFragment extends Fragment {
                 getViewLifecycleOwner(),
                 allCoins -> {
 
-                    if (allCoins != null && !allCoins.isEmpty()) {
+                    if (allCoins == null || allCoins.isEmpty()) {
+                        return;
+                    }
 
+                    if (swipeRefreshLayout != null) {
                         swipeRefreshLayout.setRefreshing(false);
+                    }
 
-                        fullCoinList = allCoins;
+                    fullCoinList = new ArrayList<>(allCoins);
+
+                    if (adapter != null) {
                         adapter.updateData(fullCoinList);
+                    }
 
-                        if (binanceWebSocket == null) {
-                            startBinanceWebSocket();
-                        }
+                    if (binanceWebSocket == null) {
+                        startBinanceWebSocket();
                     }
                 }
         );
@@ -142,32 +151,51 @@ public class MarketFragment extends Fragment {
 
                     @Override
                     public void onMessage(
-                            WebSocket webSocket,
-                            String text) {
-
+                            @NonNull WebSocket webSocket,
+                            @NonNull String text
+                    ) {
                         try {
                             JSONArray jsonArray = new JSONArray(text);
+
+                            // Gom toàn bộ giá trong một gói dữ liệu
+                            Map<String, Double> priceUpdates = new HashMap<>();
 
                             for (int i = 0; i < jsonArray.length(); i++) {
 
                                 JSONObject obj = jsonArray.getJSONObject(i);
 
-                                String symbol = obj.getString("s");
-                                double price = obj.getDouble("c");
+                                String symbol = obj.optString("s", "");
+                                double price = obj.optDouble("c", 0);
 
-                                if (getActivity() != null) {
+                                if (!symbol.isEmpty()
+                                        && Double.isFinite(price)
+                                        && price > 0) {
 
-                                    requireActivity().runOnUiThread(() -> {
-
-                                        if (adapter != null) {
-                                            adapter.updatePriceRealTime(
-                                                    symbol,
-                                                    price
-                                            );
-                                        }
-
-                                    });
+                                    priceUpdates.put(symbol, price);
                                 }
+                            }
+
+                            if (priceUpdates.isEmpty()) {
+                                return;
+                            }
+
+                            // Chỉ chuyển sang UI một lần cho mỗi gói
+                            if (isAdded()) {
+                                requireActivity().runOnUiThread(() -> {
+
+                                    if (!isAdded() || adapter == null) {
+                                        return;
+                                    }
+
+                                    for (Map.Entry<String, Double> entry
+                                            : priceUpdates.entrySet()) {
+
+                                        adapter.updatePriceRealTime(
+                                                entry.getKey(),
+                                                entry.getValue()
+                                        );
+                                    }
+                                });
                             }
 
                         } catch (Exception e) {
@@ -180,10 +208,10 @@ public class MarketFragment extends Fragment {
 
                     @Override
                     public void onFailure(
-                            WebSocket webSocket,
-                            Throwable t,
-                            okhttp3.Response response) {
-
+                            @NonNull WebSocket webSocket,
+                            @NonNull Throwable t,
+                            @Nullable okhttp3.Response response
+                    ) {
                         Log.e(
                                 "WebSocket",
                                 "Mất kết nối WebSocket: " + t.getMessage()
@@ -196,13 +224,29 @@ public class MarketFragment extends Fragment {
     // Tìm kiếm coin theo tên hoặc symbol
     private void filterList(String text) {
 
+        if (adapter == null) {
+            return;
+        }
+
         List<CryptoCoin> filteredList = new ArrayList<>();
+
+        String query = text.toLowerCase(Locale.ROOT);
 
         for (CryptoCoin coin : fullCoinList) {
 
-            if (coin.getName().toLowerCase().contains(text.toLowerCase())
-                    || coin.getSymbol().toLowerCase().contains(text.toLowerCase())) {
+            if (coin == null) {
+                continue;
+            }
 
+            String name = coin.getName() == null
+                    ? ""
+                    : coin.getName().toLowerCase(Locale.ROOT);
+
+            String symbol = coin.getSymbol() == null
+                    ? ""
+                    : coin.getSymbol().toLowerCase(Locale.ROOT);
+
+            if (name.contains(query) || symbol.contains(query)) {
                 filteredList.add(coin);
             }
         }
@@ -210,7 +254,6 @@ public class MarketFragment extends Fragment {
         adapter.setFilteredList(filteredList);
     }
 
-    // Đóng WebSocket khi rời màn hình
     @Override
     public void onDestroyView() {
         super.onDestroyView();
@@ -221,7 +264,9 @@ public class MarketFragment extends Fragment {
         }
 
         if (client != null) {
+            client.dispatcher().cancelAll();
             client.dispatcher().executorService().shutdown();
+            client.connectionPool().evictAll();
             client = null;
         }
 

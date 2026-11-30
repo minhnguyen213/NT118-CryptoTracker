@@ -1,3 +1,4 @@
+
 package com.example.cryptotracker;
 
 import android.graphics.Color;
@@ -11,17 +12,15 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.cardview.widget.CardView;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.Navigation;
+import androidx.cardview.widget.CardView;
 
 import org.json.JSONObject;
 
@@ -45,8 +44,8 @@ public class ConvertFragment extends Fragment {
     private CardView btnSwap;
     private LinearLayout layoutFiatRates;
 
-    private Map<String, Double> ratesMap = new HashMap<>();
-    private List<String> currencyList = new ArrayList<>();
+    private final Map<String, Double> ratesMap = new HashMap<>();
+    private final List<String> currencyList = new ArrayList<>();
     private ArrayAdapter<String> spinnerAdapter;
 
     private boolean isDataLoaded = false;
@@ -68,15 +67,6 @@ public class ConvertFragment extends Fragment {
                 false
         );
 
-        // Back button
-        ImageView btnBackConvert =
-                view.findViewById(R.id.btnBackConvert);
-
-        btnBackConvert.setOnClickListener(v ->
-                Navigation.findNavController(v)
-                        .navigate(R.id.homeFragment)
-        );
-
         // Ánh xạ giao diện
         spinnerFrom = view.findViewById(R.id.spinnerFrom);
         spinnerTo = view.findViewById(R.id.spinnerTo);
@@ -89,7 +79,7 @@ public class ConvertFragment extends Fragment {
         btnSwap = view.findViewById(R.id.btnSwap);
         layoutFiatRates = view.findViewById(R.id.layoutFiatRates);
 
-        // Spinner adapter
+        // Khởi tạo Spinner
         spinnerAdapter = new ArrayAdapter<>(
                 requireContext(),
                 android.R.layout.simple_spinner_dropdown_item,
@@ -112,10 +102,11 @@ public class ConvertFragment extends Fragment {
             int fromIndex = spinnerFrom.getSelectedItemPosition();
             int toIndex = spinnerTo.getSelectedItemPosition();
 
-            spinnerFrom.setSelection(toIndex);
-            spinnerTo.setSelection(fromIndex);
-
-            calculateConversion();
+            if (fromIndex >= 0 && toIndex >= 0) {
+                spinnerFrom.setSelection(toIndex);
+                spinnerTo.setSelection(fromIndex);
+                calculateConversion();
+            }
         });
 
         // Tính lại khi nhập số tiền
@@ -127,7 +118,8 @@ public class ConvertFragment extends Fragment {
                     int start,
                     int count,
                     int after
-            ) {}
+            ) {
+            }
 
             @Override
             public void onTextChanged(
@@ -135,7 +127,8 @@ public class ConvertFragment extends Fragment {
                     int start,
                     int before,
                     int count
-            ) {}
+            ) {
+            }
 
             @Override
             public void afterTextChanged(Editable s) {
@@ -158,7 +151,8 @@ public class ConvertFragment extends Fragment {
                     }
 
                     @Override
-                    public void onNothingSelected(AdapterView<?> parent) {}
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
                 };
 
         spinnerFrom.setOnItemSelectedListener(spinnerListener);
@@ -169,30 +163,36 @@ public class ConvertFragment extends Fragment {
 
         tvExchangeRate.setText("Đang tải dữ liệu tỷ giá...");
 
-        ratesMap.put("USD", 1.0);
+        synchronized (ratesMap) {
+            ratesMap.put("USD", 1.0);
+        }
 
         SharedViewModel viewModel =
                 new ViewModelProvider(requireActivity())
                         .get(SharedViewModel.class);
 
+        // Lấy giá coin từ CoinGecko
         viewModel.getCoinList().observe(
                 getViewLifecycleOwner(),
                 allCoins -> {
 
                     if (allCoins != null) {
 
-                        for (CryptoCoin coin : allCoins) {
+                        synchronized (ratesMap) {
 
-                            String symbol =
-                                    coin.getSymbol().toUpperCase();
+                            for (CryptoCoin coin : allCoins) {
 
-                            ratesMap.put(
-                                    symbol,
-                                    coin.getCurrentPrice()
-                            );
+                                String symbol =
+                                        coin.getSymbol().toUpperCase();
 
-                            if (!currencyList.contains(symbol)) {
-                                currencyList.add(symbol);
+                                ratesMap.put(
+                                        symbol,
+                                        coin.getCurrentPrice()
+                                );
+
+                                if (!currencyList.contains(symbol)) {
+                                    currencyList.add(symbol);
+                                }
                             }
                         }
 
@@ -201,6 +201,7 @@ public class ConvertFragment extends Fragment {
                 }
         );
 
+        // Lấy tỷ giá ngoại tệ
         OkHttpClient client = new OkHttpClient();
 
         Request request = new Request.Builder()
@@ -227,6 +228,7 @@ public class ConvertFragment extends Fragment {
             ) throws IOException {
 
                 if (!response.isSuccessful() || response.body() == null) {
+                    response.close();
                     return;
                 }
 
@@ -240,10 +242,13 @@ public class ConvertFragment extends Fragment {
                     double vndRate = ratesObj.getDouble("VND");
 
                     synchronized (ratesMap) {
+
                         ratesMap.put("VND", 1.0 / vndRate);
 
                         for (String fiat : targetFiats) {
+
                             if (ratesObj.has(fiat)) {
+
                                 ratesMap.put(
                                         fiat,
                                         1.0 / ratesObj.getDouble(fiat)
@@ -253,6 +258,7 @@ public class ConvertFragment extends Fragment {
                     }
 
                     if (isAdded()) {
+
                         requireActivity().runOnUiThread(() -> {
 
                             if (!isAdded() || getView() == null) {
@@ -271,6 +277,7 @@ public class ConvertFragment extends Fragment {
                             }
 
                             for (String fiat : targetFiats) {
+
                                 if (!currencyList.contains(fiat)) {
                                     currencyList.add(fiat);
                                 }
@@ -283,6 +290,7 @@ public class ConvertFragment extends Fragment {
 
                 } catch (Exception e) {
                     Log.e("Convert", "Lỗi xử lý tỷ giá", e);
+
                 } finally {
                     response.close();
                 }
@@ -313,7 +321,11 @@ public class ConvertFragment extends Fragment {
 
     private void calculateConversion() {
 
-        if (spinnerFrom == null || spinnerTo == null
+        if (spinnerFrom == null
+                || spinnerTo == null
+                || etAmountFrom == null
+                || tvAmountTo == null
+                || tvExchangeRate == null
                 || spinnerFrom.getSelectedItem() == null
                 || spinnerTo.getSelectedItem() == null) {
             return;
@@ -328,10 +340,24 @@ public class ConvertFragment extends Fragment {
         String amountStr =
                 etAmountFrom.getText().toString().trim();
 
-        if (amountStr.isEmpty()
-                || !ratesMap.containsKey(fromSymbol)
-                || !ratesMap.containsKey(toSymbol)) {
+        double priceFromInUsd;
+        double priceToInUsd;
 
+        synchronized (ratesMap) {
+
+            if (!ratesMap.containsKey(fromSymbol)
+                    || !ratesMap.containsKey(toSymbol)) {
+
+                tvAmountTo.setText("0.00");
+                tvExchangeRate.setText("Đang chờ dữ liệu tỷ giá...");
+                return;
+            }
+
+            priceFromInUsd = ratesMap.get(fromSymbol);
+            priceToInUsd = ratesMap.get(toSymbol);
+        }
+
+        if (amountStr.isEmpty()) {
             tvAmountTo.setText("0.00");
             tvExchangeRate.setText("Sẵn sàng quy đổi");
             return;
@@ -339,9 +365,6 @@ public class ConvertFragment extends Fragment {
 
         try {
             double amount = Double.parseDouble(amountStr);
-
-            double priceFromInUsd = ratesMap.get(fromSymbol);
-            double priceToInUsd = ratesMap.get(toSymbol);
 
             if (priceToInUsd == 0) {
                 return;
@@ -389,19 +412,25 @@ public class ConvertFragment extends Fragment {
 
         for (String fiat : targetFiats) {
 
-            if (ratesMap.containsKey(fiat)) {
+            double priceInUsd;
 
-                double priceInUsd = ratesMap.get(fiat);
+            synchronized (ratesMap) {
 
-                double priceInVnd =
-                        priceInUsd * vndRatePerUsd;
+                if (!ratesMap.containsKey(fiat)) {
+                    continue;
+                }
 
-                addFiatRow(
-                        fiat,
-                        getFiatFullName(fiat),
-                        priceInVnd
-                );
+                priceInUsd = ratesMap.get(fiat);
             }
+
+            double priceInVnd =
+                    priceInUsd * vndRatePerUsd;
+
+            addFiatRow(
+                    fiat,
+                    getFiatFullName(fiat),
+                    priceInVnd
+            );
         }
     }
 
@@ -430,7 +459,7 @@ public class ConvertFragment extends Fragment {
         TextView tvSymbol = new TextView(requireContext());
         tvSymbol.setText(symbol);
         tvSymbol.setTextSize(16);
-        tvSymbol.setTextColor(Color.parseColor("#1E1E1E"));
+        tvSymbol.setTextColor(Color.parseColor("#172033"));
         tvSymbol.setTypeface(
                 null,
                 android.graphics.Typeface.BOLD
@@ -439,7 +468,7 @@ public class ConvertFragment extends Fragment {
         TextView tvName = new TextView(requireContext());
         tvName.setText(fullName);
         tvName.setTextSize(13);
-        tvName.setTextColor(Color.parseColor("#757575"));
+        tvName.setTextColor(Color.parseColor("#64748B"));
 
         leftCol.addView(tvSymbol);
         leftCol.addView(tvName);
@@ -493,6 +522,7 @@ public class ConvertFragment extends Fragment {
     private String getFiatFullName(String symbol) {
 
         switch (symbol) {
+
             case "EUR":
                 return "Euro";
 

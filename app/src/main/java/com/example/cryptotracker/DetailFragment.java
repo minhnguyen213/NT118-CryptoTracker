@@ -1,9 +1,12 @@
+
 package com.example.cryptotracker;
 
 import android.annotation.SuppressLint;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +25,8 @@ import com.bumptech.glide.Glide;
 
 import org.json.JSONObject;
 
+import java.util.Locale;
+
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.WebSocket;
@@ -29,17 +34,31 @@ import okhttp3.WebSocketListener;
 
 public class DetailFragment extends Fragment {
 
+    private static final String TAG = "DetailFragment";
+
+    private static final int COLOR_PRIMARY =
+            Color.parseColor("#172033");
+
+    private static final int COLOR_GREEN =
+            Color.parseColor("#16A34A");
+
+    private static final int COLOR_RED =
+            Color.parseColor("#DC2626");
+
     private WebSocket detailWebSocket;
     private OkHttpClient webSocketClient;
 
     private TextView tvDetailPrice;
-    private double lastPrice = 0.0;
+    private WebView wvChart;
 
-    private static final int COLOR_PRIMARY = Color.parseColor("#F0F3F7");
-    private static final int COLOR_GREEN = Color.parseColor("#00C087");
-    private static final int COLOR_RED = Color.parseColor("#F6465D");
+    private volatile double lastPrice = 0.0;
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private final Runnable resetPriceColorRunnable = () -> {
+        if (tvDetailPrice != null) {
+            tvDetailPrice.setTextColor(COLOR_PRIMARY);
+        }
+    };
+
     @Nullable
     @Override
     public View onCreateView(
@@ -47,100 +66,199 @@ public class DetailFragment extends Fragment {
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState
     ) {
-        View view = inflater.inflate(R.layout.fragment_detail, container, false);
 
-        ImageView btnBack = view.findViewById(R.id.btnBack);
-        ImageView ivDetailLogo = view.findViewById(R.id.ivDetailLogo);
-        TextView tvDetailName = view.findViewById(R.id.tvDetailName);
-        TextView tvDetailSymbol = view.findViewById(R.id.tvDetailSymbol);
+        View view = inflater.inflate(
+                R.layout.fragment_detail,
+                container,
+                false
+        );
 
-        tvDetailPrice = view.findViewById(R.id.tvDetailPrice);
+        // Ánh xạ giao diện
+        ImageView btnBack =
+                view.findViewById(R.id.btnBack);
 
-        WebView wvChart = view.findViewById(R.id.wvChart);
+        ImageView ivDetailLogo =
+                view.findViewById(R.id.ivDetailLogo);
 
+        TextView tvDetailName =
+                view.findViewById(R.id.tvDetailName);
+
+        TextView tvDetailSymbol =
+                view.findViewById(R.id.tvDetailSymbol);
+
+        tvDetailPrice =
+                view.findViewById(R.id.tvDetailPrice);
+
+        wvChart =
+                view.findViewById(R.id.wvChart);
+
+        // Tối ưu hiển thị giá
+        tvDetailPrice.setTextSize(
+                TypedValue.COMPLEX_UNIT_SP,
+                24
+        );
+
+        tvDetailPrice.setTypeface(
+                Typeface.create("sans-serif", Typeface.BOLD)
+        );
+
+        tvDetailPrice.setSingleLine(true);
+        tvDetailPrice.setIncludeFontPadding(false);
+        tvDetailPrice.setTextColor(COLOR_PRIMARY);
+
+        // Nút quay lại
         btnBack.setOnClickListener(v ->
                 Navigation.findNavController(v).navigateUp()
         );
 
+        // Nhận dữ liệu coin từ màn hình trước
         if (getArguments() != null) {
-            String name = getArguments().getString("coinName");
-            String symbol = getArguments().getString("coinSymbol");
-            lastPrice = getArguments().getDouble("coinPrice");
-            String image = getArguments().getString("coinImage");
+
+            String name =
+                    getArguments().getString("coinName", "Unknown");
+
+            String symbol =
+                    getArguments().getString("coinSymbol", "");
+
+            lastPrice =
+                    getArguments().getDouble("coinPrice", 0.0);
+
+            String image =
+                    getArguments().getString("coinImage", "");
 
             tvDetailName.setText(name);
-            tvDetailSymbol.setText(symbol);
 
-            tvDetailPrice.setText(
-                    String.format("$%,.2f", lastPrice)
+            tvDetailSymbol.setText(
+                    symbol.toUpperCase(Locale.ROOT)
             );
-            tvDetailPrice.setTextColor(COLOR_PRIMARY);
 
+            tvDetailPrice.setText(formatCoinPrice(lastPrice));
+
+            // Tải logo coin
             Glide.with(this)
                     .load(image)
                     .into(ivDetailLogo);
 
-            setupTradingViewChart(wvChart, symbol);
+            // Khởi tạo biểu đồ và WebSocket
+            if (!symbol.trim().isEmpty()) {
+                setupTradingViewChart(wvChart, symbol);
+                startSingleCoinWebSocket(symbol);
+            }
 
-            startSingleCoinWebSocket(symbol);
+        } else {
+
+            tvDetailName.setText("Unknown Coin");
+            tvDetailSymbol.setText("--");
+            tvDetailPrice.setText("$0.00");
         }
 
         return view;
     }
 
-    private void setupTradingViewChart(WebView wvChart, String symbol) {
+    // ==============================
+    // FORMAT COIN PRICE
+    // ==============================
 
-        WebSettings webSettings = wvChart.getSettings();
+    private String formatCoinPrice(double price) {
+
+        int decimals;
+
+        if (price >= 1) {
+            decimals = 2;
+        } else if (price >= 0.01) {
+            decimals = 4;
+        } else if (price >= 0.0001) {
+            decimals = 6;
+        } else {
+            decimals = 8;
+        }
+
+        return String.format(
+                Locale.US,
+                "$%,." + decimals + "f",
+                price
+        );
+    }
+
+    // ==============================
+    // TRADINGVIEW LIGHT CHART
+    // ==============================
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void setupTradingViewChart(
+            WebView webView,
+            String symbol
+    ) {
+
+        WebSettings webSettings = webView.getSettings();
 
         webSettings.setJavaScriptEnabled(true);
         webSettings.setDomStorageEnabled(true);
+        webSettings.setLoadWithOverviewMode(true);
+        webSettings.setUseWideViewPort(true);
 
-        wvChart.setBackgroundColor(Color.parseColor("#0B0E11"));
-        wvChart.setWebViewClient(new WebViewClient());
+        webView.setBackgroundColor(Color.WHITE);
+        webView.setWebViewClient(new WebViewClient());
 
-        String chartSymbol = "BINANCE:" + symbol + "USDT";
+        String chartSymbol =
+                "BINANCE:" + symbol.toUpperCase(Locale.ROOT) + "USDT";
 
         String htmlData =
                 "<!DOCTYPE html><html><head>" +
-                        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\"/>" +
+
+                        "<meta name=\"viewport\" " +
+                        "content=\"width=device-width, initial-scale=1.0, " +
+                        "maximum-scale=1.0, user-scalable=no\"/>" +
 
                         "<style>" +
-                        "body, html {" +
+                        "html, body {" +
                         "margin: 0;" +
                         "padding: 0;" +
+                        "width: 100%;" +
                         "height: 100%;" +
                         "overflow: hidden;" +
-                        "background-color: #0B0E11;" +
+                        "background-color: #FFFFFF;" +
                         "}" +
                         "</style>" +
 
                         "</head><body>" +
 
-                        "<div class=\"tradingview-widget-container\" style=\"height:100%;width:100%\">" +
-                        "<div id=\"tradingview_chart\" style=\"height:100%;width:100%\"></div>" +
+                        "<div class=\"tradingview-widget-container\" " +
+                        "style=\"height:100%;width:100%\">" +
 
-                        "<script type=\"text/javascript\" src=\"https://s3.tradingview.com/tv.js\"></script>" +
+                        "<div id=\"tradingview_chart\" " +
+                        "style=\"height:100%;width:100%\"></div>" +
+
+                        "<script type=\"text/javascript\" " +
+                        "src=\"https://s3.tradingview.com/tv.js\">" +
+                        "</script>" +
 
                         "<script type=\"text/javascript\">" +
+
                         "new TradingView.widget({" +
+
                         "\"autosize\": true," +
                         "\"symbol\": \"" + chartSymbol + "\"," +
                         "\"interval\": \"15\"," +
                         "\"timezone\": \"Asia/Ho_Chi_Minh\"," +
-                        "\"theme\": \"dark\"," +
+                        "\"theme\": \"light\"," +
                         "\"style\": \"1\"," +
                         "\"locale\": \"vi\"," +
                         "\"enable_publishing\": false," +
                         "\"hide_top_toolbar\": false," +
                         "\"hide_legend\": true," +
                         "\"save_image\": false," +
+                        "\"backgroundColor\": \"#FFFFFF\"," +
+                        "\"gridColor\": \"rgba(226,232,240,0.7)\"," +
                         "\"container_id\": \"tradingview_chart\"" +
+
                         "});" +
+
                         "</script>" +
 
                         "</div></body></html>";
 
-        wvChart.loadDataWithBaseURL(
+        webView.loadDataWithBaseURL(
                 "https://www.tradingview.com",
                 htmlData,
                 "text/html",
@@ -149,11 +267,16 @@ public class DetailFragment extends Fragment {
         );
     }
 
+    // ==============================
+    // BINANCE WEBSOCKET REALTIME
+    // ==============================
+
     private void startSingleCoinWebSocket(String symbol) {
 
         webSocketClient = new OkHttpClient();
 
-        String streamSymbol = symbol.toLowerCase() + "usdt";
+        String streamSymbol =
+                symbol.toLowerCase(Locale.ROOT) + "usdt";
 
         String wsUrl =
                 "wss://stream.binance.com:9443/ws/" +
@@ -172,61 +295,113 @@ public class DetailFragment extends Fragment {
                             @NonNull WebSocket webSocket,
                             @NonNull String text
                     ) {
+
                         try {
+
                             JSONObject obj = new JSONObject(text);
 
                             double newPrice = obj.getDouble("c");
 
-                            if (newPrice == lastPrice) return;
-
-                            if (getActivity() != null) {
-                                getActivity().runOnUiThread(() -> {
-
-                                    if (tvDetailPrice == null) return;
-
-                                    if (newPrice > lastPrice) {
-                                        tvDetailPrice.setTextColor(COLOR_GREEN);
-                                    } else {
-                                        tvDetailPrice.setTextColor(COLOR_RED);
-                                    }
-
-                                    tvDetailPrice.setText(
-                                            String.format("$%,.2f", newPrice)
-                                    );
-
-                                    lastPrice = newPrice;
-
-                                    tvDetailPrice.postDelayed(() -> {
-                                        if (tvDetailPrice != null) {
-                                            tvDetailPrice.setTextColor(COLOR_PRIMARY);
-                                        }
-                                    }, 500);
-                                });
+                            if (!Double.isFinite(newPrice) || newPrice <= 0) {
+                                return;
                             }
 
+                            double oldPrice = lastPrice;
+
+                            if (!isAdded()) {
+                                return;
+                            }
+
+                            requireActivity().runOnUiThread(() -> {
+
+                                if (tvDetailPrice == null || !isAdded()) {
+                                    return;
+                                }
+
+                                // Màu giá theo biến động
+                                if (newPrice > oldPrice) {
+                                    tvDetailPrice.setTextColor(COLOR_GREEN);
+                                } else if (newPrice < oldPrice) {
+                                    tvDetailPrice.setTextColor(COLOR_RED);
+                                }
+
+                                // Cập nhật giá
+                                tvDetailPrice.setText(
+                                        formatCoinPrice(newPrice)
+                                );
+
+                                lastPrice = newPrice;
+
+                                // Đưa màu về mặc định sau 500ms
+                                tvDetailPrice.removeCallbacks(
+                                        resetPriceColorRunnable
+                                );
+
+                                tvDetailPrice.postDelayed(
+                                        resetPriceColorRunnable,
+                                        500
+                                );
+                            });
+
                         } catch (Exception e) {
+
                             Log.e(
-                                    "DetailFragment",
+                                    TAG,
                                     "Lỗi phân tích JSON: " + e.getMessage()
                             );
                         }
+                    }
+
+                    @Override
+                    public void onFailure(
+                            @NonNull WebSocket webSocket,
+                            @NonNull Throwable t,
+                            @Nullable okhttp3.Response response
+                    ) {
+
+                        Log.e(
+                                TAG,
+                                "WebSocket lỗi: " + t.getMessage()
+                        );
                     }
                 }
         );
     }
 
+    // ==============================
+    // CLEAN UP
+    // ==============================
+
     @Override
     public void onDestroyView() {
         super.onDestroyView();
 
+        // Hủy callback đổi màu
+        if (tvDetailPrice != null) {
+            tvDetailPrice.removeCallbacks(
+                    resetPriceColorRunnable
+            );
+        }
+
+        // Đóng WebSocket
         if (detailWebSocket != null) {
             detailWebSocket.cancel();
             detailWebSocket = null;
         }
 
+        // Dừng OkHttp
         if (webSocketClient != null) {
             webSocketClient.dispatcher().cancelAll();
             webSocketClient = null;
+        }
+
+        // Giải phóng WebView
+        if (wvChart != null) {
+            wvChart.stopLoading();
+            wvChart.loadUrl("about:blank");
+            wvChart.setWebViewClient(null);
+            wvChart.destroy();
+            wvChart = null;
         }
 
         tvDetailPrice = null;
