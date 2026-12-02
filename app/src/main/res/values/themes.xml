@@ -1,42 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Base.Theme.NT118CryptoTracker"
-        parent="Theme.Material3.Light.NoActionBar">
-
-        <!-- Brand -->
+    <style name="Base.Theme.NT118CryptoTracker" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Brand colors -->
         <item name="colorPrimary">@color/primary_blue</item>
         <item name="colorOnPrimary">@color/text_on_primary</item>
+        <item name="colorPrimaryContainer">@color/primary_blue_light</item>
+        <item name="colorOnPrimaryContainer">@color/primary_blue_dark</item>
         <item name="colorSecondary">@color/accent_cyan</item>
         <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondaryContainer">@color/surface_blue</item>
+        <item name="colorOnSecondaryContainer">@color/text_primary</item>
 
-        <!-- Surface -->
+        <!-- Light surfaces -->
         <item name="colorSurface">@color/bg_secondary</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="colorSurfaceVariant">@color/bg_input</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
         <item name="colorOutline">@color/border_color</item>
-
-        <!-- Error -->
+        <item name="colorOutlineVariant">@color/divider_color</item>
         <item name="colorError">@color/negative_red</item>
 
         <!-- System bars -->
         <item name="android:windowBackground">@color/bg_primary</item>
         <item name="android:statusBarColor">@color/bg_primary</item>
-        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/bg_primary</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
 
-        <!-- Default font -->
+        <!-- Shared typography and focus feedback -->
         <item name="android:fontFamily">@font/inter_regular</item>
-
-        <!-- Controls -->
         <item name="android:colorAccent">@color/primary_blue</item>
-
+        <item name="android:colorControlActivated">@color/primary_blue</item>
+        <item name="android:colorControlHighlight">@color/ripple_blue</item>
     </style>
 
-    <style name="Theme.NT118CryptoTracker"
-        parent="Base.Theme.NT118CryptoTracker" />
+    <style name="Theme.NT118CryptoTracker" parent="Base.Theme.NT118CryptoTracker" />
 
-    <!-- Typography -->
     <style name="TextAppearance.CryptoTracker.Heading">
         <item name="android:fontFamily">@font/inter_regular</item>
         <item name="android:textStyle">bold</item>
@@ -54,5 +54,17 @@
         <item name="android:fontFamily">@font/inter_regular</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="TextAppearance.CryptoTracker.NavigationActive">
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.CryptoTracker.NavigationInactive">
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">normal</item>
     </style>
 </resources>

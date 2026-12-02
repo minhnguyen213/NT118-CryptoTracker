@@ -21,7 +21,7 @@ public class FearGreedGaugeView extends View {
         paintBackground.setStyle(Paint.Style.STROKE);
         paintBackground.setStrokeWidth(30f);
         paintBackground.setStrokeCap(Paint.Cap.ROUND);
-        paintBackground.setColor(Color.parseColor("#E0E0E0"));
+        paintBackground.setColor(Color.parseColor("#E4ECF6"));
 
         paintValue = new Paint();
         paintValue.setAntiAlias(true);
@@ -47,11 +47,11 @@ public class FearGreedGaugeView extends View {
 
         canvas.drawArc(rectF, 180f, 180f, false, paintBackground);
 
-        if (score <= 25) paintValue.setColor(Color.parseColor("#F44336"));
-        else if (score <= 45) paintValue.setColor(Color.parseColor("#FF9800"));
-        else if (score <= 55) paintValue.setColor(Color.parseColor("#9E9E9E"));
-        else if (score <= 75) paintValue.setColor(Color.parseColor("#8BC34A"));
-        else paintValue.setColor(Color.parseColor("#4CAF50"));
+        if (score <= 25) paintValue.setColor(Color.parseColor("#D95C68"));
+        else if (score <= 45) paintValue.setColor(Color.parseColor("#E5A04D"));
+        else if (score <= 55) paintValue.setColor(Color.parseColor("#8796AA"));
+        else if (score <= 75) paintValue.setColor(Color.parseColor("#56AD83"));
+        else paintValue.setColor(Color.parseColor("#168A65"));
 
         float sweepAngle = (score / 100f) * 180f;
         canvas.drawArc(rectF, 180f, sweepAngle, false, paintValue);

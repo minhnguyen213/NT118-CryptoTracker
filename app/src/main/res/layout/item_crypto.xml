@@ -4,12 +4,17 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginStart="4dp"
+    android:layout_marginEnd="4dp"
     android:layout_marginBottom="10dp"
     android:paddingStart="14dp"
     android:paddingEnd="16dp"
-    android:paddingTop="15dp"
-    android:paddingBottom="15dp"
-    android:background="@drawable/bg_coin_logo">
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp"
+    android:background="@drawable/bg_crypto_row"
+    android:foreground="?attr/selectableItemBackground"
+    android:clipToOutline="true"
+    android:elevation="1dp">
 
     <!-- Coin Logo -->
     <ImageView

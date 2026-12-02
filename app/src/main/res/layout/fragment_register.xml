@@ -6,7 +6,8 @@
     android:layout_height="match_parent"
     android:background="@color/bg_primary"
     android:fillViewport="true"
-    android:clipToPadding="false">
+    android:clipToPadding="false"
+    android:overScrollMode="never">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -57,12 +58,14 @@
             android:fontFamily="@font/inter_regular" />
 
         <!-- Register Form Card -->
-        <androidx.cardview.widget.CardView
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:cardBackgroundColor="@color/bg_card"
             app:cardCornerRadius="22dp"
-            app:cardElevation="3dp">
+            app:cardElevation="1dp"
+                app:strokeColor="@color/border_color"
+                app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -86,7 +89,7 @@
                     android:layout_height="54dp"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="20dp"
-                    android:background="@drawable/bg_register_input"
+                    android:background="@drawable/bg_form_input"
                     android:hint="Enter your email"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_hint"
@@ -113,7 +116,7 @@
                     android:layout_height="54dp"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="20dp"
-                    android:background="@drawable/bg_register_input"
+                    android:background="@drawable/bg_form_input"
                     android:hint="At least 6 characters"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_hint"
@@ -140,7 +143,7 @@
                     android:layout_height="54dp"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="28dp"
-                    android:background="@drawable/bg_register_input"
+                    android:background="@drawable/bg_form_input"
                     android:hint="Re-enter your password"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_hint"
@@ -167,7 +170,7 @@
 
             </LinearLayout>
 
-        </androidx.cardview.widget.CardView>
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Footer -->
         <TextView

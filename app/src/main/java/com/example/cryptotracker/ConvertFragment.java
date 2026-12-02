@@ -2,6 +2,7 @@
 package com.example.cryptotracker;
 
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -21,6 +22,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.cardview.widget.CardView;
+import androidx.core.content.res.ResourcesCompat;
 
 import org.json.JSONObject;
 
@@ -456,19 +458,22 @@ public class ConvertFragment extends Fragment {
                 )
         );
 
+        Typeface interTypeface = ResourcesCompat.getFont(
+                requireContext(),
+                R.font.inter_regular
+        );
+
         TextView tvSymbol = new TextView(requireContext());
         tvSymbol.setText(symbol);
         tvSymbol.setTextSize(16);
-        tvSymbol.setTextColor(Color.parseColor("#172033"));
-        tvSymbol.setTypeface(
-                null,
-                android.graphics.Typeface.BOLD
-        );
+        tvSymbol.setTextColor(Color.parseColor("#17243B"));
+        tvSymbol.setTypeface(Typeface.create(interTypeface, Typeface.BOLD));
 
         TextView tvName = new TextView(requireContext());
         tvName.setText(fullName);
         tvName.setTextSize(13);
-        tvName.setTextColor(Color.parseColor("#64748B"));
+        tvName.setTextColor(Color.parseColor("#65758B"));
+        tvName.setTypeface(interTypeface);
 
         leftCol.addView(tvSymbol);
         leftCol.addView(tvName);
@@ -488,11 +493,8 @@ public class ConvertFragment extends Fragment {
         );
 
         tvRate.setTextSize(16);
-        tvRate.setTextColor(Color.parseColor("#16A34A"));
-        tvRate.setTypeface(
-                null,
-                android.graphics.Typeface.BOLD
-        );
+        tvRate.setTextColor(Color.parseColor("#168A65"));
+        tvRate.setTypeface(Typeface.create(interTypeface, Typeface.BOLD));
 
         tvRate.setTextAlignment(
                 View.TEXT_ALIGNMENT_VIEW_END
@@ -513,7 +515,7 @@ public class ConvertFragment extends Fragment {
         );
 
         divider.setBackgroundColor(
-                Color.parseColor("#E2E8F0")
+                Color.parseColor("#E8EEF7")
         );
 
         layoutFiatRates.addView(divider);

@@ -25,8 +25,8 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
 
     private static final int COLOR_TEXT = Color.parseColor("#172033");
     private static final int COLOR_SECONDARY = Color.parseColor("#64748B");
-    private static final int COLOR_GREEN = Color.parseColor("#16A34A");
-    private static final int COLOR_RED = Color.parseColor("#DC2626");
+    private static final int COLOR_GREEN = Color.parseColor("#168A65");
+    private static final int COLOR_RED = Color.parseColor("#D65462");
 
     private static final long COLOR_RESET_DELAY = 700;
 

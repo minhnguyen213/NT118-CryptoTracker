@@ -18,6 +18,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 
@@ -40,10 +41,10 @@ public class DetailFragment extends Fragment {
             Color.parseColor("#172033");
 
     private static final int COLOR_GREEN =
-            Color.parseColor("#16A34A");
+            Color.parseColor("#168A65");
 
     private static final int COLOR_RED =
-            Color.parseColor("#DC2626");
+            Color.parseColor("#D65462");
 
     private WebSocket detailWebSocket;
     private OkHttpClient webSocketClient;
@@ -98,8 +99,12 @@ public class DetailFragment extends Fragment {
                 24
         );
 
+        Typeface interTypeface = ResourcesCompat.getFont(
+                requireContext(),
+                R.font.inter_regular
+        );
         tvDetailPrice.setTypeface(
-                Typeface.create("sans-serif", Typeface.BOLD)
+                Typeface.create(interTypeface, Typeface.BOLD)
         );
 
         tvDetailPrice.setSingleLine(true);

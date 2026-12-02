@@ -62,25 +62,25 @@ public class TrendingAdapter extends RecyclerView.Adapter<TrendingAdapter.Trendi
                     String.format("+%.2f%%", change)
             );
             holder.tvTrendingChange.setTextColor(
-                    Color.parseColor("#00C087")
+                    Color.parseColor("#168A65")
             );
-            setChangeBackground(holder.tvTrendingChange, "#2630C087");
+            setChangeBackground(holder.tvTrendingChange, "#1A168A65");
 
         } else if (change < 0) {
             holder.tvTrendingChange.setText(
                     String.format("%.2f%%", change)
             );
             holder.tvTrendingChange.setTextColor(
-                    Color.parseColor("#F6465D")
+                    Color.parseColor("#D65462")
             );
-            setChangeBackground(holder.tvTrendingChange, "#26F6465D");
+            setChangeBackground(holder.tvTrendingChange, "#1AD65462");
 
         } else {
             holder.tvTrendingChange.setText("0.00%");
             holder.tvTrendingChange.setTextColor(
-                    Color.parseColor("#929EAE")
+                    Color.parseColor("#8493A8")
             );
-            setChangeBackground(holder.tvTrendingChange, "#26293645");
+            setChangeBackground(holder.tvTrendingChange, "#178493A8");
         }
 
         Glide.with(holder.itemView.getContext())

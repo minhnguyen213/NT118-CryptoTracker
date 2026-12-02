@@ -3,6 +3,7 @@ package com.example.cryptotracker;
 
 import android.os.Bundle;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
@@ -59,6 +60,17 @@ public class MainActivity extends AppCompatActivity {
                     binding.bottomNavigation,
                     navController
             );
+
+            // Visual-only transition: keep the same destinations and navigation callbacks.
+            navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
+                binding.navHostFragment.animate().cancel();
+                binding.navHostFragment.setAlpha(0f);
+                binding.navHostFragment.animate()
+                        .alpha(1f)
+                        .setDuration(220L)
+                        .setInterpolator(new DecelerateInterpolator(1.4f))
+                        .start();
+            });
         }
     }
 }
