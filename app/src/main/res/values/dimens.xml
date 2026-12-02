@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="space_screen_horizontal">18dp</dimen>
+    <dimen name="space_card_inner">18dp</dimen>
+    <dimen name="radius_card">20dp</dimen>
+    <dimen name="radius_input">14dp</dimen>
+    <dimen name="stroke_hairline">1dp</dimen>
+</resources>
