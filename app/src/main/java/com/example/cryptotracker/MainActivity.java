@@ -1,76 +1,32 @@
-
 package com.example.cryptotracker;
 
+import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
-import android.view.animation.DecelerateInterpolator;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
-import androidx.navigation.NavController;
-import androidx.navigation.fragment.NavHostFragment;
-import androidx.navigation.ui.NavigationUI;
+import androidx.lifecycle.ViewModelProvider;
 
-import com.example.cryptotracker.databinding.ActivityMainBinding;
+import com.example.cryptotracker.ui.CoinGlassComposeBridge;
 
 public class MainActivity extends AppCompatActivity {
-
-    private ActivityMainBinding binding;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        // Enforce Light Mode system bars by default before Compose mounts;
+        // CoinGlassTheme immediately updates system bars when user switches mode in Settings.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        getWindow().setStatusBarColor(Color.WHITE);
+        getWindow().setNavigationBarColor(Color.WHITE);
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightStatusBars(true);
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightNavigationBars(true);
 
-        getWindow().setStatusBarColor(
-                getResources().getColor(R.color.bg_primary)
-        );
-
-        getWindow().setNavigationBarColor(
-                getResources().getColor(R.color.bg_primary)
-        );
-
-        WindowCompat.getInsetsController(
-                getWindow(),
-                getWindow().getDecorView()
-        ).setAppearanceLightStatusBars(true);
-
-        WindowCompat.getInsetsController(
-                getWindow(),
-                getWindow().getDecorView()
-        ).setAppearanceLightNavigationBars(true);
-
-        binding = ActivityMainBinding.inflate(getLayoutInflater());
-        setContentView(binding.getRoot());
-
-        // Luôn hiển thị Bottom Navigation để kiểm tra
-        binding.bottomNavigation.setVisibility(View.VISIBLE);
-        binding.bottomNavigation.bringToFront();
-
-        NavHostFragment navHostFragment =
-                (NavHostFragment) getSupportFragmentManager()
-                        .findFragmentById(R.id.nav_host_fragment);
-
-        if (navHostFragment != null) {
-            NavController navController =
-                    navHostFragment.getNavController();
-
-            NavigationUI.setupWithNavController(
-                    binding.bottomNavigation,
-                    navController
-            );
-
-            // Visual-only transition: keep the same destinations and navigation callbacks.
-            navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
-                binding.navHostFragment.animate().cancel();
-                binding.navHostFragment.setAlpha(0f);
-                binding.navHostFragment.animate()
-                        .alpha(1f)
-                        .setDuration(220L)
-                        .setInterpolator(new DecelerateInterpolator(1.4f))
-                        .start();
-            });
-        }
+        // Preserve existing SharedViewModel (CoinGecko API pipeline) and bind directly into Compose UI
+        SharedViewModel sharedViewModel = new ViewModelProvider(this).get(SharedViewModel.class);
+        CoinGlassComposeBridge.mount(this, sharedViewModel);
     }
 }
