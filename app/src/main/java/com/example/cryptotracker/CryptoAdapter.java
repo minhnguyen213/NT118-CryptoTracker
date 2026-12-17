@@ -1,3 +1,4 @@
+
 package com.example.cryptotracker;
 
 import android.graphics.Color;
@@ -6,21 +7,32 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
+
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
+
 import com.bumptech.glide.Glide;
+
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoViewHolder> {
 
     private List<CryptoCoin> coinList;
-    private Map<String, Integer> symbolToIndexMap = new HashMap<>();
-    private Map<String, Long> lastUpdateMap = new HashMap<>();
+    private final Map<String, Integer> symbolToIndexMap = new HashMap<>();
+
+    private static final int COLOR_TEXT = Color.parseColor("#172033");
+    private static final int COLOR_SECONDARY = Color.parseColor("#64748B");
+    private static final int COLOR_GREEN = Color.parseColor("#168A65");
+    private static final int COLOR_RED = Color.parseColor("#D65462");
+
+    private static final long COLOR_RESET_DELAY = 700;
 
     public CryptoAdapter(List<CryptoCoin> coinList) {
         this.coinList = coinList;
+        buildIndexMap();
     }
 
     public void updateData(List<CryptoCoin> newList) {
@@ -37,98 +49,211 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
 
     private void buildIndexMap() {
         symbolToIndexMap.clear();
+
+        if (coinList == null) return;
+
         for (int i = 0; i < coinList.size(); i++) {
-            String binanceSymbol = coinList.get(i).getSymbol().toUpperCase() + "USDT";
-            symbolToIndexMap.put(binanceSymbol, i);
+            CryptoCoin coin = coinList.get(i);
+
+            if (coin == null || coin.getSymbol() == null) {
+                continue;
+            }
+
+            String symbol = coin.getSymbol()
+                    .trim()
+                    .toUpperCase(Locale.ROOT) + "USDT";
+
+            symbolToIndexMap.put(symbol, i);
         }
     }
 
+    // Cập nhật giá của một coin
     public void updatePriceRealTime(String binanceSymbol, double newPrice) {
-        Integer index = symbolToIndexMap.get(binanceSymbol);
-        if (index != null && index < coinList.size()) {
+        if (binanceSymbol == null ||
+                !Double.isFinite(newPrice) ||
+                newPrice <= 0 ||
+                coinList == null) {
+            return;
+        }
 
-            long currentTime = System.currentTimeMillis();
-            if (lastUpdateMap.containsKey(binanceSymbol)) {
-                if (currentTime - lastUpdateMap.get(binanceSymbol) < 1000) {
-                    return;
-                }
-            }
-            lastUpdateMap.put(binanceSymbol, currentTime);
+        Integer index = symbolToIndexMap.get(
+                binanceSymbol.toUpperCase(Locale.ROOT)
+        );
 
-            CryptoCoin coin = coinList.get(index);
-            double oldPrice = coin.getCurrentPrice();
+        if (index == null || index >= coinList.size()) {
+            return;
+        }
 
-            if (oldPrice == newPrice) return;
+        CryptoCoin coin = coinList.get(index);
 
-            String payload = newPrice > oldPrice ? "PRICE_UP" : "PRICE_DOWN";
+        if (coin == null) return;
 
-            coin.setCurrentPrice(newPrice);
-            notifyItemChanged(index, payload);
+        double oldPrice = coin.getCurrentPrice();
+
+        if (Double.compare(oldPrice, newPrice) == 0) {
+            return;
+        }
+
+        String oldText = formatPrice(oldPrice);
+        String newText = formatPrice(newPrice);
+
+        coin.setCurrentPrice(newPrice);
+
+        // Không cập nhật giao diện nếu giá hiển thị không đổi
+        if (oldText.equals(newText)) {
+            return;
+        }
+
+        String payload = newPrice > oldPrice
+                ? "PRICE_UP"
+                : "PRICE_DOWN";
+
+        // Chỉ cập nhật dòng coin thay đổi
+        notifyItemChanged(index, payload);
+    }
+
+    // Định dạng giá phù hợp với từng mức giá
+    private String formatPrice(double price) {
+        if (price >= 1) {
+            return String.format(Locale.US, "$%,.2f", price);
+        } else if (price >= 0.01) {
+            return String.format(Locale.US, "$%,.4f", price);
+        } else if (price >= 0.0001) {
+            return String.format(Locale.US, "$%,.6f", price);
+        } else {
+            return String.format(Locale.US, "$%,.8f", price);
         }
     }
 
     @NonNull
     @Override
-    public CryptoViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_crypto, parent, false);
+    public CryptoViewHolder onCreateViewHolder(
+            @NonNull ViewGroup parent,
+            int viewType
+    ) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_crypto, parent, false);
+
         return new CryptoViewHolder(view);
     }
 
     @Override
-    public void onBindViewHolder(@NonNull CryptoViewHolder holder, int position, @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty()) {
-            String payload = (String) payloads.get(0);
-            CryptoCoin coin = coinList.get(position);
+    public void onBindViewHolder(
+            @NonNull CryptoViewHolder holder,
+            int position,
+            @NonNull List<Object> payloads
+    ) {
+        if (position < 0 || position >= getItemCount()) {
+            return;
+        }
 
-            holder.tvCoinPrice.setText(String.format("$%,.2f", coin.getCurrentPrice()));
-
-            if ("PRICE_UP".equals(payload)) {
-                holder.tvCoinPrice.setTextColor(Color.parseColor("#4CAF50"));
-            } else if ("PRICE_DOWN".equals(payload)) {
-                holder.tvCoinPrice.setTextColor(Color.parseColor("#F44336"));
-            }
-
-            holder.tvCoinPrice.postDelayed(() -> {
-                holder.tvCoinPrice.setTextColor(Color.parseColor("#000000"));
-            }, 500);
-
-        } else {
+        if (payloads.isEmpty()) {
             super.onBindViewHolder(holder, position, payloads);
+            return;
+        }
+
+        CryptoCoin coin = coinList.get(position);
+
+        if (coin == null) return;
+
+        Object lastPayload = payloads.get(payloads.size() - 1);
+
+        if (!(lastPayload instanceof String)) {
+            super.onBindViewHolder(holder, position, payloads);
+            return;
+        }
+
+        String payload = (String) lastPayload;
+
+        // Chỉ cập nhật giá, không bind lại tên, logo và các thành phần khác
+        String priceText = formatPrice(coin.getCurrentPrice());
+
+        if (!priceText.contentEquals(holder.tvCoinPrice.getText())) {
+            holder.tvCoinPrice.setText(priceText);
+        }
+
+        if ("PRICE_UP".equals(payload)) {
+            holder.showPriceChange(COLOR_GREEN);
+        } else if ("PRICE_DOWN".equals(payload)) {
+            holder.showPriceChange(COLOR_RED);
         }
     }
 
     @Override
-    public void onBindViewHolder(@NonNull CryptoViewHolder holder, int position) {
+    public void onBindViewHolder(
+            @NonNull CryptoViewHolder holder,
+            int position
+    ) {
         CryptoCoin coin = coinList.get(position);
 
-        holder.tvCoinName.setText(coin.getName());
-        holder.tvCoinSymbol.setText(coin.getSymbol().toUpperCase());
-        holder.tvCoinPrice.setText(String.format("$%,.2f", coin.getCurrentPrice()));
+        if (coin == null) return;
 
-        holder.tvCoinPrice.setTextColor(Color.parseColor("#000000"));
+        // Xóa hiệu ứng màu cũ khi ViewHolder được tái sử dụng
+        holder.clearPriceHighlight();
+
+        holder.tvCoinName.setText(coin.getName());
+
+        String symbol = coin.getSymbol() == null
+                ? ""
+                : coin.getSymbol().toUpperCase(Locale.ROOT);
+
+        holder.tvCoinSymbol.setText(symbol);
+
+        holder.tvCoinPrice.setText(
+                formatPrice(coin.getCurrentPrice())
+        );
+
+        holder.tvCoinChange.setTextColor(COLOR_SECONDARY);
 
         double change = coin.getPriceChangePercentage24h();
-        if (change >= 0) {
-            holder.tvCoinChange.setText(String.format("+%.2f%%", change));
-            holder.tvCoinChange.setTextColor(Color.parseColor("#4CAF50"));
+
+        if (change > 0) {
+            holder.tvCoinChange.setText(
+                    String.format(Locale.US, "+%.2f%%", change)
+            );
+            holder.tvCoinChange.setTextColor(COLOR_GREEN);
+
+        } else if (change < 0) {
+            holder.tvCoinChange.setText(
+                    String.format(Locale.US, "%.2f%%", change)
+            );
+            holder.tvCoinChange.setTextColor(COLOR_RED);
+
         } else {
-            holder.tvCoinChange.setText(String.format("%.2f%%", change));
-            holder.tvCoinChange.setTextColor(Color.parseColor("#F44336"));
+            holder.tvCoinChange.setText("0.00%");
         }
 
         Glide.with(holder.itemView.getContext())
                 .load(coin.getImageUrl())
                 .placeholder(R.drawable.ic_market)
                 .into(holder.ivCoinLogo);
-        holder.itemView.setOnClickListener(v -> {
-            android.os.Bundle bundle = new android.os.Bundle();
-            bundle.putString("coinId", coin.getId());
-            bundle.putString("coinName", coin.getName());
-            bundle.putString("coinSymbol", coin.getSymbol().toUpperCase());
-            bundle.putDouble("coinPrice", coin.getCurrentPrice());
-            bundle.putString("coinImage", coin.getImageUrl());
 
-            androidx.navigation.Navigation.findNavController(v).navigate(R.id.detailFragment, bundle);
+        holder.itemView.setOnClickListener(v -> {
+            int currentPosition = holder.getBindingAdapterPosition();
+
+            if (currentPosition == RecyclerView.NO_POSITION ||
+                    currentPosition >= coinList.size()) {
+                return;
+            }
+
+            CryptoCoin selectedCoin = coinList.get(currentPosition);
+
+            android.os.Bundle bundle = new android.os.Bundle();
+
+            bundle.putString("coinId", selectedCoin.getId());
+            bundle.putString("coinName", selectedCoin.getName());
+            bundle.putString(
+                    "coinSymbol",
+                    selectedCoin.getSymbol().toUpperCase(Locale.ROOT)
+            );
+            bundle.putDouble(
+                    "coinPrice",
+                    selectedCoin.getCurrentPrice()
+            );
+            bundle.putString("coinImage", selectedCoin.getImageUrl());
+
+            androidx.navigation.Navigation.findNavController(v)
+                    .navigate(R.id.detailFragment, bundle);
         });
     }
 
@@ -138,16 +263,42 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
     }
 
     static class CryptoViewHolder extends RecyclerView.ViewHolder {
-        ImageView ivCoinLogo;
-        TextView tvCoinName, tvCoinSymbol, tvCoinPrice, tvCoinChange;
 
-        public CryptoViewHolder(@NonNull View itemView) {
+        ImageView ivCoinLogo;
+        TextView tvCoinName;
+        TextView tvCoinSymbol;
+        TextView tvCoinPrice;
+        TextView tvCoinChange;
+
+        private final Runnable resetPriceColorRunnable;
+
+        CryptoViewHolder(@NonNull View itemView) {
             super(itemView);
+
             ivCoinLogo = itemView.findViewById(R.id.ivCoinLogo);
             tvCoinName = itemView.findViewById(R.id.tvCoinName);
             tvCoinSymbol = itemView.findViewById(R.id.tvCoinSymbol);
             tvCoinPrice = itemView.findViewById(R.id.tvCoinPrice);
             tvCoinChange = itemView.findViewById(R.id.tvCoinChange);
+
+            resetPriceColorRunnable = () ->
+                    tvCoinPrice.setTextColor(COLOR_TEXT);
+        }
+
+        void showPriceChange(int color) {
+            tvCoinPrice.removeCallbacks(resetPriceColorRunnable);
+
+            tvCoinPrice.setTextColor(color);
+
+            tvCoinPrice.postDelayed(
+                    resetPriceColorRunnable,
+                    COLOR_RESET_DELAY
+            );
+        }
+
+        void clearPriceHighlight() {
+            tvCoinPrice.removeCallbacks(resetPriceColorRunnable);
+            tvCoinPrice.setTextColor(COLOR_TEXT);
         }
     }
 }

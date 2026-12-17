@@ -1,5 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
+    <!-- Base -->
+    <color name="black">#FF111827</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Luminous canvas and surfaces -->
+    <color name="bg_primary">#F3F7FD</color>
+    <color name="bg_secondary">#FBFDFF</color>
+    <color name="bg_card">#FFFFFFFF</color>
+    <color name="bg_card_elevated">#FFFFFFFF</color>
+    <color name="bg_input">#F6F9FE</color>
+
+    <!-- Brand -->
+    <color name="primary_blue">#2868EA</color>
+    <color name="primary_blue_dark">#1F55C7</color>
+    <color name="primary_blue_light">#EAF2FF</color>
+    <color name="accent_blue">#2868EA</color>
+    <color name="accent_cyan">#27AFC8</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#17243B</color>
+    <color name="text_secondary">#65758B</color>
+    <color name="text_hint">#91A0B5</color>
+    <color name="text_on_primary">#FFFFFFFF</color>
+
+    <!-- Market states -->
+    <color name="positive_green">#168A65</color>
+    <color name="negative_red">#D65462</color>
+    <color name="neutral_gray">#8493A8</color>
+    <color name="sentiment_extreme_fear">#D95C68</color>
+    <color name="sentiment_fear">#E5A04D</color>
+    <color name="sentiment_neutral">#8796AA</color>
+    <color name="sentiment_greed">#56AD83</color>
+    <color name="sentiment_extreme_greed">#168A65</color>
+
+    <!-- Hairline borders -->
+    <color name="divider_color">#E8EEF7</color>
+    <color name="border_color">#E1EAF5</color>
+
+    <!-- Navigation -->
+    <color name="nav_background">#F8FBFFFF</color>
+    <color name="bottom_nav_color">#8796AA</color>
+    <color name="bottom_nav_selected">#2868EA</color>
+
+    <!-- Soft semantic surfaces and ripple -->
+    <color name="surface_blue">#ECF4FF</color>
+    <color name="surface_green">#EAF7F1</color>
+    <color name="surface_red">#FFF0F2</color>
+    <color name="ripple_blue">#1F2868EA</color>
 </resources>

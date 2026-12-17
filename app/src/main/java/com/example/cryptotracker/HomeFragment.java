@@ -155,11 +155,11 @@ public class HomeFragment extends Fragment {
                                     gaugeFearGreed.setScore(score);
                                 }
 
-                                if (score <= 25) tvFearGreedText.setTextColor(Color.parseColor("#F44336")); // Extreme Fear
-                                else if (score <= 45) tvFearGreedText.setTextColor(Color.parseColor("#FF9800")); // Fear
-                                else if (score <= 55) tvFearGreedText.setTextColor(Color.parseColor("#9E9E9E")); // Neutral
-                                else if (score <= 75) tvFearGreedText.setTextColor(Color.parseColor("#8BC34A")); // Greed
-                                else tvFearGreedText.setTextColor(Color.parseColor("#4CAF50")); // Extreme Greed
+                                if (score <= 25) tvFearGreedText.setTextColor(Color.parseColor("#D95C68")); // Extreme Fear
+                                else if (score <= 45) tvFearGreedText.setTextColor(Color.parseColor("#E5A04D")); // Fear
+                                else if (score <= 55) tvFearGreedText.setTextColor(Color.parseColor("#8796AA")); // Neutral
+                                else if (score <= 75) tvFearGreedText.setTextColor(Color.parseColor("#56AD83")); // Greed
+                                else tvFearGreedText.setTextColor(Color.parseColor("#168A65")); // Extreme Greed
                             });
                         }
                     } catch (Exception e) {
