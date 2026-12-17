@@ -3,7 +3,7 @@ package com.example.cryptotracker.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Light Mode (DEFAULT) - CoinGlass Exact Palette
+// Light Mode (ONLY mode) - CoinGlass Exact Palette
 val LightBackground = Color(0xFFFFFFFF)
 val LightSurface = Color(0xFFF5F7FA)
 val LightSurfaceElevated = Color(0xFFFFFFFF)
@@ -11,15 +11,7 @@ val LightBorder = Color(0xFFE6E8EA)
 val LightTextPrimary = Color(0xFF1E2329)
 val LightTextSecondary = Color(0xFF707A8A)
 
-// Dark Mode (Opt-in via Settings) - CoinGlass Exact Palette
-val DarkBackground = Color(0xFF0B0E11)
-val DarkSurface = Color(0xFF161A1E)
-val DarkSurfaceElevated = Color(0xFF1E2329)
-val DarkBorder = Color(0xFF2B3139)
-val DarkTextPrimary = Color(0xFFEAECEF)
-val DarkTextSecondary = Color(0xFF848E9C)
-
-// Trading & Brand Colors (Consistent across Light & Dark)
+// Trading & Brand Colors
 val TradingGreen = Color(0xFF0ECB81)
 val TradingRed = Color(0xFFF6465D)
 val AccentBlue = Color(0xFF2962FF)
@@ -72,26 +64,6 @@ fun lightCoinGlassColors(invertUpDown: Boolean = false): CoinGlassColors {
         downColor = down,
         upBackground = up.copy(alpha = 0.12f),
         downBackground = down.copy(alpha = 0.12f),
-        accentBlue = AccentBlue,
-        accentGold = AccentGold
-    )
-}
-
-fun darkCoinGlassColors(invertUpDown: Boolean = false): CoinGlassColors {
-    val up = if (invertUpDown) TradingRed else TradingGreen
-    val down = if (invertUpDown) TradingGreen else TradingRed
-    return CoinGlassColors(
-        isDark = true,
-        background = DarkBackground,
-        surface = DarkSurface,
-        surfaceElevated = DarkSurfaceElevated,
-        border = DarkBorder,
-        textPrimary = DarkTextPrimary,
-        textSecondary = DarkTextSecondary,
-        upColor = up,
-        downColor = down,
-        upBackground = up.copy(alpha = 0.16f),
-        downBackground = down.copy(alpha = 0.16f),
         accentBlue = AccentBlue,
         accentGold = AccentGold
     )

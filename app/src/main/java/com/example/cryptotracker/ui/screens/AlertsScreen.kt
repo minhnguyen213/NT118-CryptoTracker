@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -66,6 +67,7 @@ fun AlertsScreen(
     uiState: CoinGlassUiState,
     prefillPair: String? = null,
     onClearPrefill: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onToggleAlert: (String, Boolean) -> Unit,
     onDeleteAlert: (String) -> Unit,
     onCreateAlert: (AlertType, String, String, String, String, String) -> Unit
@@ -111,17 +113,39 @@ fun AlertsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = "Cảnh báo thông minh",
-                        style = TabularTextStyles.metricLarge.copy(fontSize = 18.sp),
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = "Đang bật $activeCount / ${uiState.alerts.size} cảnh báo theo thời gian thực",
-                        style = TabularTextStyles.dataMicro,
-                        color = colors.textSecondary
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (onBack != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onBack),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Quay lại",
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Column {
+                        Text(
+                            text = "Cảnh báo thông minh",
+                            style = TabularTextStyles.metricLarge.copy(fontSize = 18.sp),
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = "Đang bật $activeCount / ${uiState.alerts.size} cảnh báo theo thời gian thực",
+                            style = TabularTextStyles.dataMicro,
+                            color = colors.textSecondary
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier

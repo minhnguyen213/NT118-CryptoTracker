@@ -21,13 +21,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.CandlestickChart
+import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.CandlestickChart
+import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -51,6 +51,7 @@ import com.example.cryptotracker.SharedViewModel
 import com.example.cryptotracker.ui.components.CoinGlassDivider
 import com.example.cryptotracker.ui.data.CoinGlassViewModel
 import com.example.cryptotracker.ui.screens.AlertsScreen
+import com.example.cryptotracker.ui.screens.ConvertScreen
 import com.example.cryptotracker.ui.screens.DataCenterScreen
 import com.example.cryptotracker.ui.screens.HomeScreen
 import com.example.cryptotracker.ui.screens.MarketScreen
@@ -67,7 +68,7 @@ enum class CoinGlassTab(
     HOME("Trang chủ", Icons.Filled.Home, Icons.Outlined.Home),
     MARKET("Thị trường", Icons.Filled.CandlestickChart, Icons.Outlined.CandlestickChart),
     DATA("Dữ liệu", Icons.Filled.Analytics, Icons.Outlined.Analytics),
-    ALERTS("Cảnh báo", Icons.Filled.Notifications, Icons.Outlined.Notifications),
+    CONVERT("Quy đổi", Icons.Filled.CurrencyExchange, Icons.Outlined.CurrencyExchange),
     SETTINGS("Cài đặt", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
@@ -97,99 +98,117 @@ fun CoinGlassApp(
 
     var currentTab by remember { mutableStateOf(CoinGlassTab.HOME) }
     var selectedDetailSymbol by remember { mutableStateOf<String?>(null) }
+    var showAlertsScreen by remember { mutableStateOf(false) }
     var prefillAlertPair by remember { mutableStateOf<String?>(null) }
 
     CoinGlassTheme(
-        themeMode = uiState.themeMode,
         chartColorMode = uiState.chartColorMode
     ) {
         val colors = CoinGlassTheme.colors
 
-        if (selectedDetailSymbol != null) {
-            BackHandler {
-                selectedDetailSymbol = null
-            }
-            val asset = remember(selectedDetailSymbol, uiState.cryptoAssets, uiState.usStockAssets, uiState.commodityAssets, uiState.etfAssets) {
-                coinGlassViewModel.findAssetBySymbol(selectedDetailSymbol ?: "BTC")
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.background)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                SuperchartDetailScreen(
-                    asset = asset,
-                    uiState = uiState,
-                    onBack = { selectedDetailSymbol = null },
-                    onToggleFavorite = { coinGlassViewModel.toggleFavorite(it) },
-                    onQuickCreateAlert = { pair ->
-                        selectedDetailSymbol = null
-                        prefillAlertPair = pair
-                        currentTab = CoinGlassTab.ALERTS
-                    }
-                )
-            }
-        } else {
-            Scaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.background)
-                    .statusBarsPadding(),
-                containerColor = colors.background,
-                bottomBar = {
-                    CoinGlassBottomNavigationBar(
-                        currentTab = currentTab,
-                        onSelectTab = { currentTab = it }
-                    )
+        when {
+            selectedDetailSymbol != null -> {
+                BackHandler {
+                    selectedDetailSymbol = null
                 }
-            ) { innerPadding ->
+                val asset = remember(selectedDetailSymbol, uiState.cryptoAssets, uiState.usStockAssets, uiState.commodityAssets, uiState.etfAssets) {
+                    coinGlassViewModel.findAssetBySymbol(selectedDetailSymbol ?: "BTC")
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
+                        .background(colors.background)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                 ) {
-                    Crossfade(
-                        targetState = currentTab,
-                        animationSpec = tween(durationMillis = 150),
-                        label = "tab_crossfade"
-                    ) { tab ->
-                        when (tab) {
-                            CoinGlassTab.HOME -> HomeScreen(
-                                uiState = uiState,
-                                onSearchClick = { currentTab = CoinGlassTab.MARKET },
-                                onNotificationClick = { currentTab = CoinGlassTab.ALERTS },
-                                onOpenDataCenter = { currentTab = CoinGlassTab.DATA },
-                                onCoinClick = { asset -> selectedDetailSymbol = asset.symbol }
-                            )
-                            CoinGlassTab.MARKET -> MarketScreen(
-                                uiState = uiState,
-                                onToggleFavorite = { coinGlassViewModel.toggleFavorite(it) },
-                                onCoinClick = { asset -> selectedDetailSymbol = asset.symbol }
-                            )
-                            CoinGlassTab.DATA -> DataCenterScreen(uiState = uiState)
-                            CoinGlassTab.ALERTS -> AlertsScreen(
-                                uiState = uiState,
-                                prefillPair = prefillAlertPair,
-                                onClearPrefill = { prefillAlertPair = null },
-                                onToggleAlert = { id, enabled -> coinGlassViewModel.toggleAlert(id, enabled) },
-                                onDeleteAlert = { id -> coinGlassViewModel.deleteAlert(id) },
-                                onCreateAlert = { type, ex, pair, cond, target, note ->
-                                    coinGlassViewModel.addAlert(type, ex, pair, cond, target, note)
-                                }
-                            )
-                            CoinGlassTab.SETTINGS -> SettingsScreen(
-                                uiState = uiState,
-                                onSelectThemeMode = { coinGlassViewModel.setThemeMode(it) },
-                                onSelectChartColorMode = { coinGlassViewModel.setChartColorMode(it) },
-                                onSelectCurrencyUnit = { coinGlassViewModel.setCurrencyUnit(it) },
-                                onSelectLanguage = { coinGlassViewModel.setLanguage(it) },
-                                onLoginSupabase = { email, pass -> coinGlassViewModel.loginSupabase(email, pass) },
-                                onRegisterSupabase = { email, pass, confirm -> coinGlassViewModel.registerSupabase(email, pass, confirm) },
-                                onLogoutSupabase = { coinGlassViewModel.logoutSupabase() },
-                                onClearAuthMessage = { coinGlassViewModel.clearAuthMessage() }
-                            )
+                    SuperchartDetailScreen(
+                        asset = asset,
+                        uiState = uiState,
+                        onBack = { selectedDetailSymbol = null },
+                        onToggleFavorite = { coinGlassViewModel.toggleFavorite(it) },
+                        onQuickCreateAlert = { pair ->
+                            selectedDetailSymbol = null
+                            prefillAlertPair = pair
+                            showAlertsScreen = true
+                        }
+                    )
+                }
+            }
+            showAlertsScreen -> {
+                BackHandler {
+                    showAlertsScreen = false
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(colors.background)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                ) {
+                    AlertsScreen(
+                        uiState = uiState,
+                        prefillPair = prefillAlertPair,
+                        onClearPrefill = { prefillAlertPair = null },
+                        onBack = { showAlertsScreen = false },
+                        onToggleAlert = { id, enabled -> coinGlassViewModel.toggleAlert(id, enabled) },
+                        onDeleteAlert = { id -> coinGlassViewModel.deleteAlert(id) },
+                        onCreateAlert = { type, ex, pair, cond, target, note ->
+                            coinGlassViewModel.addAlert(type, ex, pair, cond, target, note)
+                        }
+                    )
+                }
+            }
+            else -> {
+                Scaffold(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(colors.background)
+                        .statusBarsPadding(),
+                    containerColor = colors.background,
+                    bottomBar = {
+                        CoinGlassBottomNavigationBar(
+                            currentTab = currentTab,
+                            onSelectTab = { currentTab = it }
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        Crossfade(
+                            targetState = currentTab,
+                            animationSpec = tween(durationMillis = 150),
+                            label = "tab_crossfade"
+                        ) { tab ->
+                            when (tab) {
+                                CoinGlassTab.HOME -> HomeScreen(
+                                    uiState = uiState,
+                                    onSearchClick = { currentTab = CoinGlassTab.MARKET },
+                                    onNotificationClick = { showAlertsScreen = true },
+                                    onOpenDataCenter = { currentTab = CoinGlassTab.DATA },
+                                    onCoinClick = { asset -> selectedDetailSymbol = asset.symbol }
+                                )
+                                CoinGlassTab.MARKET -> MarketScreen(
+                                    uiState = uiState,
+                                    onToggleFavorite = { coinGlassViewModel.toggleFavorite(it) },
+                                    onCoinClick = { asset -> selectedDetailSymbol = asset.symbol }
+                                )
+                                CoinGlassTab.DATA -> DataCenterScreen(uiState = uiState)
+                                CoinGlassTab.CONVERT -> ConvertScreen(uiState = uiState)
+                                CoinGlassTab.SETTINGS -> SettingsScreen(
+                                    uiState = uiState,
+                                    onOpenAlerts = { showAlertsScreen = true },
+                                    onSelectChartColorMode = { coinGlassViewModel.setChartColorMode(it) },
+                                    onSelectCurrencyUnit = { coinGlassViewModel.setCurrencyUnit(it) },
+                                    onSelectLanguage = { coinGlassViewModel.setLanguage(it) },
+                                    onLoginSupabase = { email, pass -> coinGlassViewModel.loginSupabase(email, pass) },
+                                    onRegisterSupabase = { email, pass, confirm -> coinGlassViewModel.registerSupabase(email, pass, confirm) },
+                                    onLogoutSupabase = { coinGlassViewModel.logoutSupabase() },
+                                    onClearAuthMessage = { coinGlassViewModel.clearAuthMessage() }
+                                )
+                            }
                         }
                     }
                 }

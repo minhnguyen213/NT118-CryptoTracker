@@ -2,7 +2,6 @@ package com.example.cryptotracker.ui.data
 
 import android.content.Context
 import com.example.cryptotracker.ui.theme.ChartColorMode
-import com.example.cryptotracker.ui.theme.ThemeMode
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,14 +29,6 @@ enum class AppLanguage(val code: String, val label: String) {
 class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("CoinGlassPrefs", Context.MODE_PRIVATE)
     private val authPrefs = context.getSharedPreferences("AuthPrefs", Context.MODE_PRIVATE)
-
-    // Strictly default to Light Mode on first launch
-    fun getThemeMode(): ThemeMode =
-        ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.key))
-
-    fun setThemeMode(mode: ThemeMode) {
-        prefs.edit().putString(KEY_THEME_MODE, mode.key).apply()
-    }
 
     fun getChartColorMode(): ChartColorMode =
         ChartColorMode.fromKey(prefs.getString(KEY_CHART_COLOR, ChartColorMode.GREEN_UP_RED_DOWN.key))
@@ -131,7 +122,6 @@ class AppPreferences(context: Context) {
     }
 
     companion object {
-        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_CHART_COLOR = "chart_color"
         private const val KEY_CURRENCY = "currency_unit"
         private const val KEY_LANGUAGE = "app_language"

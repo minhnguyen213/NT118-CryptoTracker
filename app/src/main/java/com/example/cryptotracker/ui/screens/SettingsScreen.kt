@@ -3,7 +3,6 @@ package com.example.cryptotracker.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,20 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CurrencyExchange
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.SettingsBrightness
-import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -63,16 +56,14 @@ import com.example.cryptotracker.ui.data.CurrencyUnit
 import com.example.cryptotracker.ui.theme.ChartColorMode
 import com.example.cryptotracker.ui.theme.CoinGlassTheme
 import com.example.cryptotracker.ui.theme.TabularTextStyles
-import com.example.cryptotracker.ui.theme.ThemeMode
 import com.example.cryptotracker.ui.theme.TradingGreen
 import com.example.cryptotracker.ui.theme.TradingRed
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     uiState: CoinGlassUiState,
-    onSelectThemeMode: (ThemeMode) -> Unit,
+    onOpenAlerts: () -> Unit,
     onSelectChartColorMode: (ChartColorMode) -> Unit,
     onSelectCurrencyUnit: (CurrencyUnit) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -84,7 +75,7 @@ fun SettingsScreen(
     val colors = CoinGlassTheme.colors
     var showAuthSheet by remember { mutableStateOf(false) }
     var isRegisterMode by remember { mutableStateOf(false) }
-    var showConverterSheet by remember { mutableStateOf(false) }
+    val activeAlertsCount = uiState.alerts.count { it.isEnabled }
 
     LazyColumn(
         modifier = Modifier
@@ -102,7 +93,7 @@ fun SettingsScreen(
                     color = colors.textPrimary
                 )
                 Text(
-                    text = "Tùy chỉnh giao diện, biểu đồ, tiền tệ và tài khoản đồng bộ",
+                    text = "Quản lý cảnh báo, biểu đồ, tiền tệ và tài khoản đồng bộ",
                     style = TabularTextStyles.dataMicro,
                     color = colors.textSecondary
                 )
@@ -181,39 +172,63 @@ fun SettingsScreen(
             }
         }
 
-        // Group 2: Giao diện (Chế độ sáng mặc định, Chế độ tối, Theo hệ thống)
+        // Group 2: Quản lý cảnh báo (Moved into Settings)
         item {
-            SettingsGroupCard(title = "Giao diện") {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Chọn chế độ hiển thị (mặc định Chế độ sáng khi mở ứng dụng)",
-                        style = TabularTextStyles.dataMicro,
-                        color = colors.textSecondary
-                    )
+            SettingsGroupCard(title = "Cảnh báo & Thông báo") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenAlerts)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.accentBlue.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.NotificationsActive,
+                                contentDescription = "Quản lý cảnh báo",
+                                tint = colors.accentBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Quản lý cảnh báo",
+                                style = TabularTextStyles.dataRegular.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Cảnh báo giá, thanh lý lớn & biến động Funding Rate",
+                                style = TabularTextStyles.dataMicro,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        ThemeOptionTile(
-                            label = "Chế độ sáng",
-                            icon = Icons.Outlined.LightMode,
-                            selected = uiState.themeMode == ThemeMode.LIGHT,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSelectThemeMode(ThemeMode.LIGHT) }
+                        Text(
+                            text = "$activeAlertsCount/${uiState.alerts.size} bật",
+                            style = TabularTextStyles.dataMicro.copy(fontWeight = FontWeight.Bold),
+                            color = colors.upColor,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(colors.upBackground)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
-                        ThemeOptionTile(
-                            label = "Chế độ tối",
-                            icon = Icons.Outlined.DarkMode,
-                            selected = uiState.themeMode == ThemeMode.DARK,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSelectThemeMode(ThemeMode.DARK) }
-                        )
-                        ThemeOptionTile(
-                            label = "Theo hệ thống",
-                            icon = Icons.Outlined.SettingsBrightness,
-                            selected = uiState.themeMode == ThemeMode.SYSTEM,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSelectThemeMode(ThemeMode.SYSTEM) }
+                        Text(
+                            text = "Mở ›",
+                            style = TabularTextStyles.dataCompact.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accentBlue
                         )
                     }
                 }
@@ -327,47 +342,6 @@ fun SettingsScreen(
                         }
                         if (idx == 0) CoinGlassDivider()
                     }
-                }
-            }
-        }
-
-        // Group 6: Công cụ quy đổi (Preserved ConvertFragment feature!)
-        item {
-            SettingsGroupCard(title = "Công cụ tài chính") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showConverterSheet = true }
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.CurrencyExchange,
-                            contentDescription = null,
-                            tint = colors.accentBlue,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "Quy đổi Crypto & Ngoại tệ",
-                                style = TabularTextStyles.dataRegular.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "Tính tỷ giá trực tiếp BTC, ETH, USD, VND, EUR, GBP, JPY...",
-                                style = TabularTextStyles.dataMicro,
-                                color = colors.textSecondary
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Mở ›",
-                        style = TabularTextStyles.dataCompact.copy(fontWeight = FontWeight.Bold),
-                        color = colors.accentBlue
-                    )
                 }
             }
         }
@@ -492,177 +466,6 @@ fun SettingsScreen(
             }
         }
     }
-
-    // Preserved Currency Converter Sheet (ConvertFragment logic bound to real rates)
-    if (showConverterSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        CurrencyConverterBottomSheet(
-            uiState = uiState,
-            sheetState = sheetState,
-            onDismiss = { showConverterSheet = false }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CurrencyConverterBottomSheet(
-    uiState: CoinGlassUiState,
-    sheetState: androidx.compose.material3.SheetState,
-    onDismiss: () -> Unit
-) {
-    val colors = CoinGlassTheme.colors
-    var fromSymbol by remember { mutableStateOf("BTC") }
-    var toSymbol by remember { mutableStateOf("VND") }
-    var amountInput by remember { mutableStateOf("1") }
-
-    val ratesUsdMap = remember(uiState.cryptoAssets, uiState.fiatRatesPerUsd) {
-        val map = mutableMapOf<String, Double>()
-        uiState.fiatRatesPerUsd.forEach { (code, perUsd) ->
-            if (perUsd > 0) map[code] = 1.0 / perUsd
-        }
-        uiState.cryptoAssets.take(15).forEach { asset ->
-            map[asset.symbol.uppercase(Locale.ROOT)] = asset.priceUsd
-        }
-        map
-    }
-
-    val selectableCodes = remember(ratesUsdMap) {
-        (listOf("BTC", "ETH", "SOL", "BNB", "USD", "VND", "EUR", "GBP", "JPY", "AUD", "SGD", "CAD")
-            .filter { ratesUsdMap.containsKey(it) }).distinct()
-    }
-
-    val amountVal = amountInput.toDoubleOrNull() ?: 0.0
-    val fromUsd = ratesUsdMap[fromSymbol] ?: 1.0
-    val toUsd = ratesUsdMap[toSymbol] ?: 1.0
-    val converted = if (toUsd > 0) (amountVal * fromUsd) / toUsd else 0.0
-    val rate1To1 = if (toUsd > 0) fromUsd / toUsd else 0.0
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.background,
-        contentColor = colors.textPrimary
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Quy đổi Crypto & Ngoại tệ",
-                style = TabularTextStyles.metricLarge.copy(fontSize = 17.sp),
-                color = colors.textPrimary
-            )
-
-            Text("Từ đơn vị:", style = TabularTextStyles.dataMicro, color = colors.textSecondary)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                selectableCodes.forEach { code ->
-                    val sel = fromSymbol == code
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (sel) colors.accentBlue.copy(alpha = 0.14f) else colors.surface)
-                            .border(1.dp, if (sel) colors.accentBlue else colors.border, RoundedCornerShape(6.dp))
-                            .clickable { fromSymbol = code }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(code, style = TabularTextStyles.dataMicro.copy(fontWeight = FontWeight.Bold), color = if (sel) colors.accentBlue else colors.textPrimary)
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = amountInput,
-                onValueChange = { amountInput = it },
-                label = { Text("Số lượng ($fromSymbol)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.accentBlue,
-                    unfocusedBorderColor = colors.border,
-                    focusedTextColor = colors.textPrimary,
-                    unfocusedTextColor = colors.textPrimary
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Sang đơn vị:", style = TabularTextStyles.dataMicro, color = colors.textSecondary)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(colors.surface)
-                        .border(1.dp, colors.border, RoundedCornerShape(6.dp))
-                        .clickable {
-                            val tmp = fromSymbol
-                            fromSymbol = toSymbol
-                            toSymbol = tmp
-                        }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.SwapVert, contentDescription = "Đảo chiều", tint = colors.accentBlue, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Đảo chiều", style = TabularTextStyles.dataMicro.copy(fontWeight = FontWeight.Bold), color = colors.accentBlue)
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                selectableCodes.forEach { code ->
-                    val sel = toSymbol == code
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (sel) colors.accentBlue.copy(alpha = 0.14f) else colors.surface)
-                            .border(1.dp, if (sel) colors.accentBlue else colors.border, RoundedCornerShape(6.dp))
-                            .clickable { toSymbol = code }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(code, style = TabularTextStyles.dataMicro.copy(fontWeight = FontWeight.Bold), color = if (sel) colors.accentBlue else colors.textPrimary)
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.surface)
-                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                    .padding(12.dp)
-            ) {
-                Text("Kết quả quy đổi", style = TabularTextStyles.dataMicro, color = colors.textSecondary)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (converted < 0.01 && converted > 0)
-                        String.format(Locale.US, "%.6f %s", converted, toSymbol)
-                    else
-                        String.format(Locale.US, "%,.2f %s", converted, toSymbol),
-                    style = TabularTextStyles.priceHero.copy(fontSize = 20.sp),
-                    color = colors.upColor
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = String.format(Locale.US, "Tỷ giá tham chiếu: 1 %s ≈ %,.4f %s", fromSymbol, rate1To1, toSymbol),
-                    style = TabularTextStyles.dataMicro,
-                    color = colors.textSecondary
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-        }
-    }
 }
 
 @Composable
@@ -687,42 +490,6 @@ private fun SettingsGroupCard(
         ) {
             content()
         }
-    }
-}
-
-@Composable
-private fun ThemeOptionTile(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val colors = CoinGlassTheme.colors
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) colors.accentBlue.copy(alpha = 0.14f) else colors.background)
-            .border(1.dp, if (selected) colors.accentBlue else colors.border, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) colors.accentBlue else colors.textSecondary,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = label,
-            style = TabularTextStyles.dataMicro.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-            ),
-            color = if (selected) colors.accentBlue else colors.textPrimary,
-            maxLines = 1
-        )
     }
 }
 

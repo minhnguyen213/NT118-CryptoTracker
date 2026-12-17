@@ -6,7 +6,6 @@ import androidx.lifecycle.AndroidViewModel
 import com.example.cryptotracker.CryptoCoin
 import com.example.cryptotracker.ProfileFragment
 import com.example.cryptotracker.ui.theme.ChartColorMode
-import com.example.cryptotracker.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +33,6 @@ data class AuthState(
 )
 
 data class CoinGlassUiState(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
     val chartColorMode: ChartColorMode = ChartColorMode.GREEN_UP_RED_DOWN,
     val currencyUnit: CurrencyUnit = CurrencyUnit.USD,
     val language: AppLanguage = AppLanguage.VI,
@@ -70,7 +68,6 @@ class CoinGlassViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _uiState = MutableStateFlow(
         CoinGlassUiState(
-            themeMode = prefs.getThemeMode(),
             chartColorMode = prefs.getChartColorMode(),
             currencyUnit = prefs.getCurrencyUnit(),
             language = prefs.getLanguage(),
@@ -103,11 +100,6 @@ class CoinGlassViewModel(application: Application) : AndroidViewModel(applicatio
                 isRefreshing = false
             )
         }
-    }
-
-    fun setThemeMode(mode: ThemeMode) {
-        prefs.setThemeMode(mode)
-        _uiState.update { it.copy(themeMode = mode) }
     }
 
     fun setChartColorMode(mode: ChartColorMode) {
