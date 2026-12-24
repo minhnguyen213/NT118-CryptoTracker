@@ -48,6 +48,13 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
         }
     }
 
+    public void updatePricesBatch(Map<String, Double> updates) {
+        if (updates == null || updates.isEmpty() || coinList == null || coinList.isEmpty()) return;
+        for (Map.Entry<String, Double> entry : updates.entrySet()) {
+            updatePriceRealTime(entry.getKey(), entry.getValue());
+        }
+    }
+
     public void updatePriceRealTime(String binanceSymbol, double newPrice) {
         Integer index = symbolToIndexMap.get(binanceSymbol);
         if (index != null && index < coinList.size()) {
@@ -130,21 +137,26 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
             bundle.putString("coinSymbol", coin.getSymbol().toUpperCase());
             bundle.putDouble("coinPrice", coin.getCurrentPrice());
             bundle.putString("coinImage", coin.getImageUrl());
+            bundle.putDouble("coinChange24h", coin.getPriceChangePercentage24h());
+            bundle.putDouble("coinHigh24h", coin.getHigh24h());
+            bundle.putDouble("coinLow24h", coin.getLow24h());
+            bundle.putDouble("coinVolume24h", coin.getTotalVolume());
+            bundle.putDouble("coinMarketCap", coin.getMarketCap());
+            bundle.putInt("coinRank", coin.getMarketCapRank());
 
             androidx.navigation.Navigation.findNavController(v).navigate(R.id.detailFragment, bundle);
         });
     }
 
     private String formatPrice(double price) {
-        if (price < 0.01) {
-            return String.format("$%.6f", price);
-        } else if (price < 1.0) {
-            return String.format("$%.4f", price);
-        } else if (price >= 1000.0) {
-            return String.format("$%,.1f", price);
-        } else {
-            return String.format("$%,.2f", price);
-        }
+        if (price <= 0) return "$0.00";
+        if (price < 0.00001) return String.format("$%.8f", price);
+        if (price < 0.0001) return String.format("$%.7f", price);
+        if (price < 0.001) return String.format("$%.6f", price);
+        if (price < 0.01) return String.format("$%.5f", price);
+        if (price < 1.0) return String.format("$%.4f", price);
+        if (price >= 1000.0) return String.format("$%,.1f", price);
+        return String.format("$%,.2f", price);
     }
 
     private String formatShortVolume(double volume) {

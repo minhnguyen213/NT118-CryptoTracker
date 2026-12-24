@@ -73,7 +73,7 @@ public class RegisterFragment extends Fragment {
         btnDoRegister.setEnabled(false);
         btnDoRegister.setText("Đang khởi tạo...");
 
-        OkHttpClient client = new OkHttpClient();
+        OkHttpClient client = RetrofitClient.getSharedHttpClient();
         try {
             JSONObject jsonBody = new JSONObject();
             jsonBody.put("email", email);

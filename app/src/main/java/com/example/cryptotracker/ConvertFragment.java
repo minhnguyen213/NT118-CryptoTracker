@@ -116,7 +116,7 @@ public class ConvertFragment extends Fragment {
             }
         });
 
-        OkHttpClient client = new OkHttpClient();
+        OkHttpClient client = RetrofitClient.getSharedHttpClient();
         Request request = new Request.Builder().url("https://api.exchangerate-api.com/v4/latest/USD").build();
         client.newCall(request).enqueue(new Callback() {
             @Override

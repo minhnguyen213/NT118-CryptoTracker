@@ -4,12 +4,15 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -20,14 +23,18 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.WebSocket;
@@ -44,33 +51,45 @@ public class MarketFragment extends Fragment {
     private static final int SORT_PRICE = 2;
     private static final int SORT_CHANGE = 3;
 
+    private static final long SEARCH_DEBOUNCE_MS = 700L;
+
+    private SharedViewModel sharedViewModel;
     private RecyclerView rvCryptoList;
+    private LinearLayoutManager layoutManager;
     private CryptoAdapter adapter;
     private EditText etSearch;
-    private LinearLayout layoutSearchBar;
-    private SwipeRefreshLayout swipeRefreshLayout;
+    private LinearLayout layoutSearchBar, layoutLoadMore;
+    private TextView tvSearchStatus;
 
     private TextView tabMarketWatchlist, tabMarketAssets, tabMarketGainers, tabMarketLosers;
     private TextView tvChipCategory, tvChipSortField, tvSortShort;
 
     private List<CryptoCoin> fullCoinList = new ArrayList<>();
+    private List<CryptoCoin> remoteSearchResults = new ArrayList<>();
+    private String lastRemoteQuery = "";
+
     private int currentTab = TAB_ASSETS;
-    private int categoryLimit = 100;
+    private int categoryLimit = 0; // 0 = Tất cả (tự tải thêm khi cuộn)
     private int currentSortField = SORT_MCAP;
     private boolean sortDescending = true;
 
+    private final Handler searchHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingRemoteSearch;
+
     private WebSocket binanceWebSocket;
-    private OkHttpClient client;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_market, container, false);
 
+        sharedViewModel = new ViewModelProvider(requireActivity()).get(SharedViewModel.class);
+
         rvCryptoList = view.findViewById(R.id.rvCryptoList);
         etSearch = view.findViewById(R.id.etSearch);
         layoutSearchBar = view.findViewById(R.id.layoutSearchBar);
-        swipeRefreshLayout = view.findViewById(R.id.swipeRefreshLayout);
+        layoutLoadMore = view.findViewById(R.id.layoutLoadMore);
+        tvSearchStatus = view.findViewById(R.id.tvSearchStatus);
 
         tabMarketWatchlist = view.findViewById(R.id.tabMarketWatchlist);
         tabMarketAssets = view.findViewById(R.id.tabMarketAssets);
@@ -88,19 +107,66 @@ public class MarketFragment extends Fragment {
         LinearLayout chipSortField = view.findViewById(R.id.chipSortField);
         LinearLayout btnSortDirection = view.findViewById(R.id.btnSortDirection);
 
-        swipeRefreshLayout.setEnabled(false);
-
-        rvCryptoList.setLayoutManager(new LinearLayoutManager(getContext()));
+        layoutManager = new LinearLayoutManager(getContext());
+        rvCryptoList.setLayoutManager(layoutManager);
         adapter = new CryptoAdapter(new ArrayList<>());
         rvCryptoList.setAdapter(adapter);
 
         setupHeaderTabs();
         setupSearch(btnToggleSearch, btnClearSearch);
         setupFilterChips(btnQuickWatchlist, chipCategory, chipSortField, btnSortDirection);
-
-        fetchInitialDataFromCoinGecko();
+        setupInfiniteScroll();
+        observeViewModel();
 
         return view;
+    }
+
+    private void setupInfiniteScroll() {
+        rvCryptoList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy <= 0) return;
+
+                String query = etSearch != null ? etSearch.getText().toString().trim() : "";
+                if (!query.isEmpty()) return; // Đang search thì không trigger pagination
+                if (categoryLimit > 0) return; // Đang lọc cố định Top 20/50/100
+
+                int totalItemCount = layoutManager.getItemCount();
+                int lastVisiblePosition = layoutManager.findLastVisibleItemPosition();
+
+                if (totalItemCount > 0 && lastVisiblePosition >= totalItemCount - 8) {
+                    if (sharedViewModel.canLoadMore()) {
+                        sharedViewModel.loadNextPage();
+                    }
+                }
+            }
+        });
+    }
+
+    private void observeViewModel() {
+        sharedViewModel.getCoinList().observe(getViewLifecycleOwner(), allCoins -> {
+            if (allCoins != null && !allCoins.isEmpty()) {
+                fullCoinList = allCoins;
+                applyFilterAndSort();
+
+                if (binanceWebSocket == null) {
+                    startBinanceWebSocket();
+                }
+            }
+        });
+
+        sharedViewModel.getIsLoadingMore().observe(getViewLifecycleOwner(), loading -> {
+            if (layoutLoadMore != null) {
+                layoutLoadMore.setVisibility(Boolean.TRUE.equals(loading) ? View.VISIBLE : View.GONE);
+            }
+        });
+
+        sharedViewModel.getStatusMessage().observe(getViewLifecycleOwner(), msg -> {
+            if (msg != null && !msg.isEmpty() && getContext() != null) {
+                Toast.makeText(getContext(), msg, Toast.LENGTH_SHORT).show();
+                sharedViewModel.clearStatusMessage();
+            }
+        });
     }
 
     private void setupHeaderTabs() {
@@ -169,6 +235,21 @@ public class MarketFragment extends Fragment {
             }
         });
 
+        etSearch.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                String q = etSearch.getText().toString().trim();
+                if (q.length() >= 2) {
+                    if (pendingRemoteSearch != null) {
+                        searchHandler.removeCallbacks(pendingRemoteSearch);
+                    }
+                    triggerRemoteSearch(q);
+                }
+                hideKeyboard(etSearch);
+                return true;
+            }
+            return false;
+        });
+
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -178,7 +259,79 @@ public class MarketFragment extends Fragment {
 
             @Override
             public void afterTextChanged(Editable s) {
+                String query = s.toString().trim();
+
+                if (pendingRemoteSearch != null) {
+                    searchHandler.removeCallbacks(pendingRemoteSearch);
+                }
+                sharedViewModel.cancelRemoteSearch();
+
+                if (query.isEmpty()) {
+                    remoteSearchResults.clear();
+                    lastRemoteQuery = "";
+                    tvSearchStatus.setVisibility(View.GONE);
+                    applyFilterAndSort();
+                    return;
+                }
+
+                // Tầng 1: Lọc tức thì trên RAM (0ms)
+                if (!query.equalsIgnoreCase(lastRemoteQuery)) {
+                    remoteSearchResults.clear();
+                }
                 applyFilterAndSort();
+
+                // Tầng 2: Debounce 700ms để tìm trên toàn bộ thị trường CoinGecko
+                if (query.length() >= 2) {
+                    tvSearchStatus.setVisibility(View.VISIBLE);
+                    tvSearchStatus.setText("Đang tìm \"" + query + "\" trên toàn thị trường...");
+                    pendingRemoteSearch = () -> triggerRemoteSearch(query);
+                    searchHandler.postDelayed(pendingRemoteSearch, SEARCH_DEBOUNCE_MS);
+                } else {
+                    tvSearchStatus.setVisibility(View.GONE);
+                }
+            }
+        });
+    }
+
+    private void triggerRemoteSearch(String query) {
+        if (!isAdded()) return;
+        tvSearchStatus.setVisibility(View.VISIBLE);
+        tvSearchStatus.setText("Đang tìm \"" + query + "\" trên toàn thị trường...");
+
+        sharedViewModel.searchRemoteCoins(query, new SharedViewModel.RemoteSearchCallback() {
+            @Override
+            public void onResults(List<CryptoCoin> results, String returnedQuery) {
+                if (!isAdded() || etSearch == null) return;
+                String currentQuery = etSearch.getText().toString().trim();
+                if (!currentQuery.equalsIgnoreCase(returnedQuery)) return;
+
+                remoteSearchResults = results != null ? results : new ArrayList<>();
+                lastRemoteQuery = returnedQuery;
+                applyFilterAndSort();
+
+                if (adapter.getItemCount() == 0) {
+                    tvSearchStatus.setVisibility(View.VISIBLE);
+                    tvSearchStatus.setText("Không tìm thấy token phù hợp với \"" + returnedQuery + "\"");
+                } else if (!remoteSearchResults.isEmpty()) {
+                    tvSearchStatus.setVisibility(View.VISIBLE);
+                    tvSearchStatus.setText("Đã mở rộng kết quả toàn thị trường cho \"" + returnedQuery + "\"");
+                } else {
+                    tvSearchStatus.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public void onError(String message, String returnedQuery) {
+                if (!isAdded() || etSearch == null) return;
+                String currentQuery = etSearch.getText().toString().trim();
+                if (!currentQuery.equalsIgnoreCase(returnedQuery)) return;
+
+                if (adapter.getItemCount() == 0) {
+                    tvSearchStatus.setVisibility(View.VISIBLE);
+                    tvSearchStatus.setText(message);
+                } else {
+                    tvSearchStatus.setVisibility(View.GONE);
+                }
             }
         });
     }
@@ -190,12 +343,13 @@ public class MarketFragment extends Fragment {
 
         chipCategory.setOnClickListener(v -> {
             PopupMenu popup = new PopupMenu(requireContext(), v);
-            popup.getMenu().add(0, 100, 0, "Top 100 coin");
-            popup.getMenu().add(0, 50, 1, "Top 50 coin");
-            popup.getMenu().add(0, 20, 2, "Top 20 coin");
+            popup.getMenu().add(0, 0, 0, "Tất cả (Vuốt tải thêm)");
+            popup.getMenu().add(0, 100, 1, "Top 100 coin");
+            popup.getMenu().add(0, 50, 2, "Top 50 coin");
+            popup.getMenu().add(0, 20, 3, "Top 20 coin");
             popup.setOnMenuItemClickListener(item -> {
                 categoryLimit = item.getItemId();
-                tvChipCategory.setText("Top " + categoryLimit);
+                tvChipCategory.setText(categoryLimit == 0 ? "Tất cả" : "Top " + categoryLimit);
                 applyFilterAndSort();
                 return true;
             });
@@ -249,85 +403,94 @@ public class MarketFragment extends Fragment {
         }
     }
 
-    private void fetchInitialDataFromCoinGecko() {
-        SharedViewModel viewModel = new androidx.lifecycle.ViewModelProvider(requireActivity()).get(SharedViewModel.class);
-
-        viewModel.getCoinList().observe(getViewLifecycleOwner(), allCoins -> {
-            if (allCoins != null && !allCoins.isEmpty()) {
-                swipeRefreshLayout.setRefreshing(false);
-                fullCoinList = allCoins;
-                applyFilterAndSort();
-
-                if (binanceWebSocket == null) {
-                    startBinanceWebSocket();
-                }
-            }
-        });
-    }
-
     private void applyFilterAndSort() {
-        if (fullCoinList == null || fullCoinList.isEmpty()) return;
-
         String query = etSearch != null ? etSearch.getText().toString().trim().toLowerCase() : "";
-        int maxCount = Math.min(categoryLimit, fullCoinList.size());
+        boolean isSearching = !query.isEmpty();
 
         List<CryptoCoin> filtered = new ArrayList<>();
+        Set<String> addedIds = new HashSet<>();
+
+        int maxCount = (categoryLimit > 0 && !isSearching)
+                ? Math.min(categoryLimit, fullCoinList.size())
+                : fullCoinList.size();
+
         for (int i = 0; i < maxCount; i++) {
             CryptoCoin coin = fullCoinList.get(i);
 
-            if (currentTab == TAB_GAINERS && coin.getPriceChangePercentage24h() < 0) continue;
-            if (currentTab == TAB_LOSERS && coin.getPriceChangePercentage24h() >= 0) continue;
-
-            if (!query.isEmpty()) {
+            if (!isSearching) {
+                if (currentTab == TAB_GAINERS && coin.getPriceChangePercentage24h() < 0) continue;
+                if (currentTab == TAB_LOSERS && coin.getPriceChangePercentage24h() >= 0) continue;
+            } else {
                 boolean matchName = coin.getName() != null && coin.getName().toLowerCase().contains(query);
                 boolean matchSymbol = coin.getSymbol() != null && coin.getSymbol().toLowerCase().contains(query);
                 if (!matchName && !matchSymbol) continue;
             }
-            filtered.add(coin);
+
+            if (coin.getId() == null || addedIds.add(coin.getId())) {
+                filtered.add(coin);
+            }
         }
 
-        if (currentTab == TAB_GAINERS) {
-            Collections.sort(filtered, (a, b) -> Double.compare(b.getPriceChangePercentage24h(), a.getPriceChangePercentage24h()));
-        } else if (currentTab == TAB_LOSERS) {
-            Collections.sort(filtered, (a, b) -> Double.compare(a.getPriceChangePercentage24h(), b.getPriceChangePercentage24h()));
-        } else if (currentSortField == SORT_MCAP) {
-            if (!sortDescending) {
-                Collections.reverse(filtered);
-            }
-        } else {
-            Collections.sort(filtered, (a, b) -> {
-                int cmp;
-                if (currentSortField == SORT_VOLUME) {
-                    cmp = Double.compare(a.getTotalVolume(), b.getTotalVolume());
-                } else if (currentSortField == SORT_PRICE) {
-                    cmp = Double.compare(a.getCurrentPrice(), b.getCurrentPrice());
-                } else {
-                    cmp = Double.compare(a.getPriceChangePercentage24h(), b.getPriceChangePercentage24h());
+        // Gộp thêm kết quả tìm kiếm toàn thị trường (Tầng 2) nếu đang search
+        if (isSearching && !remoteSearchResults.isEmpty()) {
+            for (CryptoCoin remoteCoin : remoteSearchResults) {
+                if (remoteCoin.getId() == null || addedIds.add(remoteCoin.getId())) {
+                    filtered.add(remoteCoin);
                 }
-                return sortDescending ? -cmp : cmp;
-            });
+            }
+        }
+
+        if (!isSearching) {
+            if (currentTab == TAB_GAINERS) {
+                Collections.sort(filtered, (a, b) -> Double.compare(b.getPriceChangePercentage24h(), a.getPriceChangePercentage24h()));
+            } else if (currentTab == TAB_LOSERS) {
+                Collections.sort(filtered, (a, b) -> Double.compare(a.getPriceChangePercentage24h(), b.getPriceChangePercentage24h()));
+            } else if (currentSortField == SORT_MCAP) {
+                if (!sortDescending) {
+                    Collections.reverse(filtered);
+                }
+            } else {
+                Collections.sort(filtered, (a, b) -> {
+                    int cmp;
+                    if (currentSortField == SORT_VOLUME) {
+                        cmp = Double.compare(a.getTotalVolume(), b.getTotalVolume());
+                    } else if (currentSortField == SORT_PRICE) {
+                        cmp = Double.compare(a.getCurrentPrice(), b.getCurrentPrice());
+                    } else {
+                        cmp = Double.compare(a.getPriceChangePercentage24h(), b.getPriceChangePercentage24h());
+                    }
+                    return sortDescending ? -cmp : cmp;
+                });
+            }
         }
 
         adapter.setFilteredList(filtered);
     }
 
     private void startBinanceWebSocket() {
-        client = new OkHttpClient();
+        OkHttpClient sharedClient = RetrofitClient.getSharedHttpClient();
         Request request = new Request.Builder().url("wss://stream.binance.com:9443/ws/!miniTicker@arr").build();
 
-        binanceWebSocket = client.newWebSocket(request, new WebSocketListener() {
+        binanceWebSocket = sharedClient.newWebSocket(request, new WebSocketListener() {
             @Override
             public void onMessage(@NonNull WebSocket webSocket, @NonNull String text) {
                 try {
                     JSONArray jsonArray = new JSONArray(text);
+                    Map<String, Double> batchUpdates = new HashMap<>();
                     for (int i = 0; i < jsonArray.length(); i++) {
                         JSONObject obj = jsonArray.getJSONObject(i);
                         String symbol = obj.getString("s");
+                        if (!symbol.endsWith("USDT")) continue;
                         double price = obj.getDouble("c");
-
-                        if (getActivity() != null) {
-                            getActivity().runOnUiThread(() -> adapter.updatePriceRealTime(symbol, price));
-                        }
+                        sharedViewModel.registerBinanceSymbol(symbol);
+                        batchUpdates.put(symbol, price);
+                    }
+                    if (!batchUpdates.isEmpty() && getActivity() != null && isAdded()) {
+                        getActivity().runOnUiThread(() -> {
+                            if (isAdded() && adapter != null) {
+                                adapter.updatePricesBatch(batchUpdates);
+                            }
+                        });
                     }
                 } catch (Exception e) {
                     Log.e("WebSocket", "Lỗi phân tích JSON: " + e.getMessage());
@@ -360,6 +523,10 @@ public class MarketFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        if (pendingRemoteSearch != null) {
+            searchHandler.removeCallbacks(pendingRemoteSearch);
+        }
+        sharedViewModel.cancelRemoteSearch();
         if (binanceWebSocket != null) {
             binanceWebSocket.cancel();
             binanceWebSocket = null;

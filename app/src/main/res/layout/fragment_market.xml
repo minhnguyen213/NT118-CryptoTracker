@@ -155,7 +155,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
-                android:text="Top 100"
+                android:text="Tất cả"
                 android:textColor="@color/cg_text_primary"
                 android:textSize="13sp" />
 
@@ -267,20 +267,52 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Coin List -->
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipeRefreshLayout"
+    <!-- Search Status Strip (Remote Search / Empty State) -->
+    <TextView
+        android:id="@+id/tvSearchStatus"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="wrap_content"
+        android:background="@color/cg_bg_surface"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp"
+        android:text="Đang tìm kiếm trên toàn thị trường..."
+        android:textColor="@color/cg_text_secondary"
+        android:textSize="12sp"
+        android:visibility="gone" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvCryptoList"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingBottom="16dp"
-            tools:listitem="@layout/item_crypto" />
+    <!-- Coin List -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvCryptoList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="12dp"
+        tools:listitem="@layout/item_crypto" />
 
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+    <!-- Pagination Loading Footer -->
+    <LinearLayout
+        android:id="@+id/layoutLoadMore"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cg_bg_primary"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingVertical="8dp"
+        android:visibility="gone">
+
+        <ProgressBar
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="16dp"
+            android:layout_height="16dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Đang tải thêm token..."
+            android:textColor="@color/cg_text_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
 
 </LinearLayout>

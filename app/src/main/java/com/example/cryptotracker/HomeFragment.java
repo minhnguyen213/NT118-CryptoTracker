@@ -126,7 +126,7 @@ public class HomeFragment extends Fragment {
     }
 
     private void fetchFearAndGreedIndex() {
-        OkHttpClient client = new OkHttpClient();
+        OkHttpClient client = RetrofitClient.getSharedHttpClient();
         Request request = new Request.Builder().url("https://api.alternative.me/fng/").build();
 
         client.newCall(request).enqueue(new Callback() {
@@ -171,7 +171,7 @@ public class HomeFragment extends Fragment {
     }
 
     private void fetchGlobalMarketData() {
-        OkHttpClient client = new OkHttpClient();
+        OkHttpClient client = RetrofitClient.getCoinGeckoHttpClient();
         Request request = new Request.Builder().url("https://api.coingecko.com/api/v3/global").build();
 
         client.newCall(request).enqueue(new Callback() {

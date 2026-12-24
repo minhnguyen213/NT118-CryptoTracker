@@ -71,6 +71,12 @@ public class TrendingAdapter extends RecyclerView.Adapter<TrendingAdapter.Trendi
             bundle.putString("coinSymbol", coin.getSymbol().toUpperCase());
             bundle.putDouble("coinPrice", coin.getCurrentPrice());
             bundle.putString("coinImage", coin.getImageUrl());
+            bundle.putDouble("coinChange24h", coin.getPriceChangePercentage24h());
+            bundle.putDouble("coinHigh24h", coin.getHigh24h());
+            bundle.putDouble("coinLow24h", coin.getLow24h());
+            bundle.putDouble("coinVolume24h", coin.getTotalVolume());
+            bundle.putDouble("coinMarketCap", coin.getMarketCap());
+            bundle.putInt("coinRank", coin.getMarketCapRank());
             Navigation.findNavController(v).navigate(R.id.detailFragment, bundle);
         });
     }

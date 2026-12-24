@@ -179,7 +179,7 @@ public class ProfileFragment extends Fragment {
         btnRegister.setEnabled(false);
         btnLogin.setText("Đang đăng nhập...");
 
-        OkHttpClient client = new OkHttpClient();
+        OkHttpClient client = RetrofitClient.getSharedHttpClient();
         try {
             JSONObject jsonBody = new JSONObject();
             jsonBody.put("email", email);
