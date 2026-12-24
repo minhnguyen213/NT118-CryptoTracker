@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="28dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp">
+
+    <!-- Price + Small Colored Dot -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.15"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/viewObDot"
+            android:layout_width="6dp"
+            android:layout_height="6dp"
+            android:background="@drawable/bg_change_down" />
+
+        <TextView
+            android:id="@+id/tvObRowPrice"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="--"
+            android:textColor="@color/cg_red"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+
+    <!-- Size -->
+    <TextView
+        android:id="@+id/tvObRowSize"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="0.95"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="end"
+        android:text="--"
+        android:textColor="@color/cg_text_primary"
+        android:textSize="12.5sp" />
+
+    <!-- Cumulative Total -->
+    <TextView
+        android:id="@+id/tvObRowTotal"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="end"
+        android:text="--"
+        android:textColor="@color/cg_text_primary"
+        android:textSize="12.5sp" />
+
+    <!-- Distribution Gold Bar (Matching Coinglass Image) -->
+    <FrameLayout
+        android:layout_width="68dp"
+        android:layout_height="6dp"
+        android:layout_marginStart="8dp"
+        android:background="#F3F5F8">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/viewObBarSpacer"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="50" />
+
+            <View
+                android:id="@+id/viewObBarFill"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="50"
+                android:background="#F0B90B" />
+        </LinearLayout>
+    </FrameLayout>
+
+</LinearLayout>
