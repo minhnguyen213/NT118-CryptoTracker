@@ -1,14 +1,17 @@
 package com.example.cryptotracker;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -20,6 +23,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.OkHttpClient;
@@ -28,7 +32,12 @@ import okhttp3.Response;
 
 public class HomeFragment extends Fragment {
 
+    private static final String HOME_CACHE_PREFS = "HomeOverviewCache";
+
     private TabLayout tabLayoutHome;
+    private ScrollView scrollOverview;
+    private FrameLayout homeTabContainer;
+
     private TextView tvFearGreedValue, tvFearGreedText;
     private TextView tvGlobalMarketCap, tvGlobalVolume, tvAltcoinIndex;
     private FearGreedGaugeView gaugeFearGreed;
@@ -36,12 +45,20 @@ public class HomeFragment extends Fragment {
     private RecyclerView rvGainers, rvLosers;
     private TrendingAdapter gainersAdapter, losersAdapter;
 
+    private SharedPreferences homeCachePrefs;
+    private int currentTabPos = 0;
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_home, container, false);
 
+        homeCachePrefs = requireContext().getSharedPreferences(HOME_CACHE_PREFS, Context.MODE_PRIVATE);
+
         tabLayoutHome = view.findViewById(R.id.tabLayoutHome);
+        scrollOverview = view.findViewById(R.id.scrollOverview);
+        homeTabContainer = view.findViewById(R.id.homeTabContainer);
+
         tvFearGreedValue = view.findViewById(R.id.tvFearGreedValue);
         tvFearGreedText = view.findViewById(R.id.tvFearGreedText);
         rvGainers = view.findViewById(R.id.rvGainers);
@@ -53,6 +70,7 @@ public class HomeFragment extends Fragment {
         gaugeFearGreed = view.findViewById(R.id.gaugeFearGreed);
         pbAltcoinSeason = view.findViewById(R.id.pbAltcoinSeason);
 
+        restoreOverviewCache();
         setupTabs();
         setupRecyclerViews();
 
@@ -64,25 +82,85 @@ public class HomeFragment extends Fragment {
         return view;
     }
 
+    private void restoreOverviewCache() {
+        String cachedCap = homeCachePrefs.getString("global_cap", null);
+        String cachedVol = homeCachePrefs.getString("global_vol", null);
+        int cachedFg = homeCachePrefs.getInt("fg_score", -1);
+        String cachedFgText = homeCachePrefs.getString("fg_text", null);
+
+        if (cachedCap != null) tvGlobalMarketCap.setText(cachedCap);
+        if (cachedVol != null) tvGlobalVolume.setText(cachedVol);
+        if (cachedFg >= 0 && cachedFgText != null) {
+            applyFearGreedUi(cachedFg, cachedFgText);
+        }
+    }
+
     private void setupTabs() {
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Chỉ báo"));
-        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Bản đồ thanh lý"));
-        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Thanh lý"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Hợp đồng mở"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Sổ lệnh"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Long/Short"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Funding"));
 
         tabLayoutHome.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                if (tab.getPosition() != 0) {
-                    Toast.makeText(getContext(), tab.getText() + " đang được phát triển...", Toast.LENGTH_SHORT).show();
-                }
+                switchToTab(tab.getPosition());
             }
+
             @Override
             public void onTabUnselected(TabLayout.Tab tab) {}
+
             @Override
             public void onTabReselected(TabLayout.Tab tab) {}
         });
+
+        // Phục hồi đúng tab nếu view được tạo lại sau khi Back từ DetailFragment
+        if (currentTabPos != 0) {
+            TabLayout.Tab savedTab = tabLayoutHome.getTabAt(currentTabPos);
+            if (savedTab != null) {
+                savedTab.select();
+            }
+            switchToTab(currentTabPos);
+        }
+    }
+
+    private void switchToTab(int position) {
+        currentTabPos = position;
+        if (position == 0) {
+            scrollOverview.setVisibility(View.VISIBLE);
+            homeTabContainer.setVisibility(View.GONE);
+            // Gỡ bỏ child fragment phái sinh để đóng ngay WebSocket/Timer khi quay lại Chỉ báo
+            Fragment existing = getChildFragmentManager().findFragmentById(R.id.homeTabContainer);
+            if (existing != null) {
+                getChildFragmentManager().beginTransaction().remove(existing).commitAllowingStateLoss();
+            }
+            return;
+        }
+
+        scrollOverview.setVisibility(View.GONE);
+        homeTabContainer.setVisibility(View.VISIBLE);
+
+        Fragment target;
+        switch (position) {
+            case 1:
+                target = new OpenInterestFragment();
+                break;
+            case 2:
+                target = new OrderBookFragment();
+                break;
+            case 3:
+                target = new LongShortFragment();
+                break;
+            default:
+                target = new FundingFragment();
+                break;
+        }
+
+        getChildFragmentManager()
+                .beginTransaction()
+                .replace(R.id.homeTabContainer, target)
+                .commitAllowingStateLoss();
     }
 
     private void setupRecyclerViews() {
@@ -100,27 +178,21 @@ public class HomeFragment extends Fragment {
 
         viewModel.getCoinList().observe(getViewLifecycleOwner(), allCoins -> {
             if (allCoins != null && !allCoins.isEmpty()) {
-                // Top 8 Gainers
-                List<CryptoCoin> sortedForGainers = new ArrayList<>(allCoins);
+                // Chỉ tính Top Gainers/Losers trên Top 100 vốn hóa đầu tiên
+                int topLimit = Math.min(100, allCoins.size());
+                List<CryptoCoin> top100 = new ArrayList<>(allCoins.subList(0, topLimit));
+
+                List<CryptoCoin> sortedForGainers = new ArrayList<>(top100);
                 Collections.sort(sortedForGainers, (c1, c2) ->
                         Double.compare(c2.getPriceChangePercentage24h(), c1.getPriceChangePercentage24h())
                 );
-                List<CryptoCoin> gainers = new ArrayList<>();
-                for (int i = 0; i < Math.min(8, sortedForGainers.size()); i++) {
-                    gainers.add(sortedForGainers.get(i));
-                }
-                gainersAdapter.updateData(gainers);
+                gainersAdapter.updateData(new ArrayList<>(sortedForGainers.subList(0, Math.min(8, sortedForGainers.size()))));
 
-                // Top 8 Losers
-                List<CryptoCoin> sortedForLosers = new ArrayList<>(allCoins);
+                List<CryptoCoin> sortedForLosers = new ArrayList<>(top100);
                 Collections.sort(sortedForLosers, (c1, c2) ->
                         Double.compare(c1.getPriceChangePercentage24h(), c2.getPriceChangePercentage24h())
                 );
-                List<CryptoCoin> losers = new ArrayList<>();
-                for (int i = 0; i < Math.min(8, sortedForLosers.size()); i++) {
-                    losers.add(sortedForLosers.get(i));
-                }
-                losersAdapter.updateData(losers);
+                losersAdapter.updateData(new ArrayList<>(sortedForLosers.subList(0, Math.min(8, sortedForLosers.size()))));
             }
         });
     }
@@ -142,24 +214,17 @@ public class HomeFragment extends Fragment {
                         JSONObject jsonObject = new JSONObject(response.body().string());
                         JSONObject dataObj = jsonObject.getJSONArray("data").getJSONObject(0);
 
-                        String value = dataObj.getString("value");
+                        int score = Integer.parseInt(dataObj.getString("value"));
                         String classification = dataObj.getString("value_classification");
 
-                        if (getActivity() != null) {
+                        homeCachePrefs.edit()
+                                .putInt("fg_score", score)
+                                .putString("fg_text", classification)
+                                .apply();
+
+                        if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
-                                tvFearGreedValue.setText(value);
-                                tvFearGreedText.setText(classification);
-
-                                int score = Integer.parseInt(value);
-                                if (gaugeFearGreed != null) {
-                                    gaugeFearGreed.setScore(score);
-                                }
-
-                                if (score <= 25) tvFearGreedText.setTextColor(Color.parseColor("#E23C59"));
-                                else if (score <= 45) tvFearGreedText.setTextColor(Color.parseColor("#F59E0B"));
-                                else if (score <= 55) tvFearGreedText.setTextColor(Color.parseColor("#7E8696"));
-                                else if (score <= 75) tvFearGreedText.setTextColor(Color.parseColor("#4ADE80"));
-                                else tvFearGreedText.setTextColor(Color.parseColor("#26B070"));
+                                if (isAdded()) applyFearGreedUi(score, classification);
                             });
                         }
                     } catch (Exception e) {
@@ -168,6 +233,19 @@ public class HomeFragment extends Fragment {
                 }
             }
         });
+    }
+
+    private void applyFearGreedUi(int score, String classification) {
+        tvFearGreedValue.setText(String.valueOf(score));
+        tvFearGreedText.setText(classification);
+        if (gaugeFearGreed != null) {
+            gaugeFearGreed.setScore(score);
+        }
+        if (score <= 25) tvFearGreedText.setTextColor(Color.parseColor("#E23C59"));
+        else if (score <= 45) tvFearGreedText.setTextColor(Color.parseColor("#F59E0B"));
+        else if (score <= 55) tvFearGreedText.setTextColor(Color.parseColor("#7E8696"));
+        else if (score <= 75) tvFearGreedText.setTextColor(Color.parseColor("#4ADE80"));
+        else tvFearGreedText.setTextColor(Color.parseColor("#26B070"));
     }
 
     private void fetchGlobalMarketData() {
@@ -189,11 +267,20 @@ public class HomeFragment extends Fragment {
 
                         double totalMarketCap = dataObj.getJSONObject("total_market_cap").getDouble("usd");
                         double totalVolume = dataObj.getJSONObject("total_volume").getDouble("usd");
+                        String capStr = formatVolume(totalMarketCap);
+                        String volStr = formatVolume(totalVolume);
 
-                        if (getActivity() != null) {
+                        homeCachePrefs.edit()
+                                .putString("global_cap", capStr)
+                                .putString("global_vol", volStr)
+                                .apply();
+
+                        if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
-                                tvGlobalMarketCap.setText(formatVolume(totalMarketCap));
-                                tvGlobalVolume.setText(formatVolume(totalVolume));
+                                if (isAdded()) {
+                                    tvGlobalMarketCap.setText(capStr);
+                                    tvGlobalVolume.setText(volStr);
+                                }
                             });
                         }
                     } catch (Exception e) {
@@ -212,13 +299,13 @@ public class HomeFragment extends Fragment {
 
     private String formatVolume(double volume) {
         if (volume >= 1_000_000_000_000L) {
-            return String.format("$%.2fT", volume / 1_000_000_000_000L);
+            return String.format(Locale.US, "$%.2fT", volume / 1_000_000_000_000.0);
         } else if (volume >= 1_000_000_000) {
-            return String.format("$%.2fB", volume / 1_000_000_000);
+            return String.format(Locale.US, "$%.2fB", volume / 1_000_000_000.0);
         } else if (volume >= 1_000_000) {
-            return String.format("$%.2fM", volume / 1_000_000);
+            return String.format(Locale.US, "$%.2fM", volume / 1_000_000.0);
         } else {
-            return String.format("$%,.0f", volume);
+            return String.format(Locale.US, "$%,.0f", volume);
         }
     }
 }

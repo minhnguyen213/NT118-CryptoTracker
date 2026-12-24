@@ -30,12 +30,19 @@
         android:layout_height="0.8dp"
         android:background="@color/cg_divider" />
 
-    <ScrollView
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:fillViewport="true"
-        android:scrollbars="none">
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- Tab 0: Overview (Chỉ báo) -->
+        <ScrollView
+            android:id="@+id/scrollOverview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -328,5 +335,13 @@
                 android:paddingBottom="16dp" />
 
         </LinearLayout>
-    </ScrollView>
+        </ScrollView>
+
+        <!-- Tabs 1..4: Derivatives Child Fragment Container -->
+        <FrameLayout
+            android:id="@+id/homeTabContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>
