@@ -2,4 +2,24 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Coinglass-inspired Minimal Fintech Palette -->
+    <color name="cg_bg_primary">#FFFFFF</color>
+    <color name="cg_bg_surface">#F5F7FA</color>
+    <color name="cg_bg_chip">#F3F5F8</color>
+    <color name="cg_bg_chip_pressed">#E9EDF2</color>
+    <color name="cg_divider">#EEF0F3</color>
+
+    <color name="cg_text_primary">#14171F</color>
+    <color name="cg_text_secondary">#7E8696</color>
+    <color name="cg_text_hint">#9AA2B1</color>
+    <color name="cg_icon_default">#4B5563</color>
+    <color name="cg_icon_muted">#8A94A6</color>
+
+    <!-- Semantic Trading Colors -->
+    <color name="cg_green">#26B070</color>
+    <color name="cg_green_soft">#E9F7F0</color>
+    <color name="cg_red">#E23C59</color>
+    <color name="cg_red_soft">#FDECEF</color>
+    <color name="cg_orange">#F59E0B</color>
 </resources>

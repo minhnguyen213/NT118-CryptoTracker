@@ -65,16 +65,16 @@ public class HomeFragment extends Fragment {
     }
 
     private void setupTabs() {
-        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Overview"));
-        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Liq. Map"));
-        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Liquidation"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Chỉ báo"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Bản đồ thanh lý"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Thanh lý"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Long/Short"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Funding"));
 
         tabLayoutHome.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                if (!tab.getText().toString().equals("Overview")) {
+                if (tab.getPosition() != 0) {
                     Toast.makeText(getContext(), tab.getText() + " đang được phát triển...", Toast.LENGTH_SHORT).show();
                 }
             }
@@ -155,11 +155,11 @@ public class HomeFragment extends Fragment {
                                     gaugeFearGreed.setScore(score);
                                 }
 
-                                if (score <= 25) tvFearGreedText.setTextColor(Color.parseColor("#F44336")); // Extreme Fear
-                                else if (score <= 45) tvFearGreedText.setTextColor(Color.parseColor("#FF9800")); // Fear
-                                else if (score <= 55) tvFearGreedText.setTextColor(Color.parseColor("#9E9E9E")); // Neutral
-                                else if (score <= 75) tvFearGreedText.setTextColor(Color.parseColor("#8BC34A")); // Greed
-                                else tvFearGreedText.setTextColor(Color.parseColor("#4CAF50")); // Extreme Greed
+                                if (score <= 25) tvFearGreedText.setTextColor(Color.parseColor("#E23C59"));
+                                else if (score <= 45) tvFearGreedText.setTextColor(Color.parseColor("#F59E0B"));
+                                else if (score <= 55) tvFearGreedText.setTextColor(Color.parseColor("#7E8696"));
+                                else if (score <= 75) tvFearGreedText.setTextColor(Color.parseColor("#4ADE80"));
+                                else tvFearGreedText.setTextColor(Color.parseColor("#26B070"));
                             });
                         }
                     } catch (Exception e) {

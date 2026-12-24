@@ -1,58 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="140dp"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="132dp"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="12dp"
-    android:layout_marginVertical="8dp"
-    app:cardBackgroundColor="#FFFFFF"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="2dp">
+    android:layout_marginEnd="10dp"
+    android:background="@drawable/bg_card_flat"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="14dp">
 
-    <LinearLayout
-        android:layout_width="match_parent"
+    <ImageView
+        android:id="@+id/ivTrendingLogo"
+        android:layout_width="36dp"
+        android:layout_height="36dp" />
+
+    <TextView
+        android:id="@+id/tvTrendingSymbol"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_marginTop="10dp"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:text="BTC"
+        android:textColor="@color/cg_text_primary"
+        android:textSize="15sp"
+        android:textStyle="bold" />
 
-        <ImageView
-            android:id="@+id/ivTrendingLogo"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="#F5F5F5"
-            android:padding="4dp" />
+    <TextView
+        android:id="@+id/tvTrendingPrice"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="1"
+        android:text="$64,000"
+        android:textColor="@color/cg_text_secondary"
+        android:textSize="12sp" />
 
-        <TextView
-            android:id="@+id/tvTrendingSymbol"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="BTC"
-            android:textColor="#1E1E1E"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvTrendingPrice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="$64,000"
-            android:textColor="#757575"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/tvTrendingChange"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="#E8F5E9"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:text="+2.45%"
-            android:textColor="#4CAF50"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-</androidx.cardview.widget.CardView>
+    <TextView
+        android:id="@+id/tvTrendingChange"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_badge_up_soft"
+        android:fontFamily="sans-serif-medium"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="3dp"
+        android:text="+2.45%"
+        android:textColor="@color/cg_green"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+</LinearLayout>

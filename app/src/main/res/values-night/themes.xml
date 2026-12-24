@@ -1,7 +1,13 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.NT118CryptoTracker" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+    <style name="Base.Theme.NT118CryptoTracker" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/cg_text_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSurface">@color/cg_bg_primary</item>
+        <item name="colorOnSurface">@color/cg_text_primary</item>
+        <item name="android:colorBackground">@color/cg_bg_primary</item>
+        <item name="android:windowBackground">@color/cg_bg_primary</item>
+        <item name="android:statusBarColor">@color/cg_bg_primary</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/cg_bg_primary</item>
     </style>
 </resources>

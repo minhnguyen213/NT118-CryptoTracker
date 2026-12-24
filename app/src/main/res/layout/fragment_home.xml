@@ -3,275 +3,329 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F7F9"
+    android:background="@color/cg_bg_primary"
     android:orientation="vertical">
 
+    <!-- Top Coinglass-style Header Tab Bar -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayoutHome"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#FFFFFF"
-        app:tabIndicatorColor="#2196F3"
+        android:layout_height="48dp"
+        android:background="@color/cg_bg_primary"
+        android:paddingHorizontal="8dp"
+        app:tabGravity="start"
+        app:tabIndicatorColor="@color/cg_text_primary"
+        app:tabIndicatorFullWidth="false"
+        app:tabIndicatorHeight="2dp"
         app:tabMode="scrollable"
-        app:tabSelectedTextColor="#2196F3"
-        app:tabTextColor="#757575" />
+        app:tabPaddingEnd="14dp"
+        app:tabPaddingStart="14dp"
+        app:tabRippleColor="@android:color/transparent"
+        app:tabSelectedTextColor="@color/cg_text_primary"
+        app:tabTextAppearance="@style/CoinglassTabText"
+        app:tabTextColor="@color/cg_text_secondary" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0.8dp"
+        android:background="@color/cg_divider" />
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingHorizontal="16dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="24dp">
 
-            <!-- KHU VỰC CHỈ SỐ VĨ MÔ MỚI -->
-
-            <!-- Card 1: Fear & Greed Index (Biểu đồ vòng cung) -->
-            <androidx.cardview.widget.CardView
+            <!-- Card 1: Fear & Greed Index (Flat Coinglass Surface) -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="#FFFFFF"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="2dp">
+                android:background="@drawable/bg_card_flat"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="18dp">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Chỉ số Sợ hãi &amp; Tham lam"
+                    android:textColor="@color/cg_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Fear &amp; Greed Index"
-                        android:textColor="#1E1E1E"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <!-- Nhúng Custom View vừa tạo -->
-                    <RelativeLayout
-                        android:layout_width="160dp"
-                        android:layout_height="80dp"
-                        android:layout_marginTop="16dp">
-
-                        <com.example.cryptotracker.FearGreedGaugeView
-                            android:id="@+id/gaugeFearGreed"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_alignParentBottom="true"
-                            android:gravity="center"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:id="@+id/tvFearGreedValue"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="--"
-                                android:textColor="#1E1E1E"
-                                android:textSize="26sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvFearGreedText"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Đang tải..."
-                                android:textColor="#757575"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-                    </RelativeLayout>
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- Card 2: Market Cap & Volume của toàn thị trường -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="#FFFFFF"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="2dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal"
-                    android:padding="16dp">
+                    android:layout_marginTop="2dp"
+                    android:text="Fear &amp; Greed Index"
+                    android:textColor="@color/cg_text_secondary"
+                    android:textSize="12sp" />
 
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                <RelativeLayout
+                    android:layout_width="172dp"
+                    android:layout_height="88dp"
+                    android:layout_marginTop="14dp">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Market Cap"
-                            android:textColor="#757575"
-                            android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvGlobalMarketCap"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="$--"
-                            android:textColor="#1E1E1E"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="1dp"
-                        android:layout_height="match_parent"
-                        android:layout_marginHorizontal="12dp"
-                        android:background="#E0E0E0" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Volume (24h)"
-                            android:textColor="#757575"
-                            android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvGlobalVolume"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="$--"
-                            android:textColor="#1E1E1E"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- Card 3: Altcoin Season Index -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="#FFFFFF"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="2dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    <com.example.cryptotracker.FearGreedGaugeView
+                        android:id="@+id/gaugeFearGreed"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal">
+                        android:layout_alignParentBottom="true"
+                        android:gravity="center"
+                        android:orientation="vertical">
 
                         <TextView
+                            android:id="@+id/tvFearGreedValue"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Altcoin Season Index"
-                            android:textColor="#1E1E1E"
-                            android:textSize="16sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="--"
+                            android:textColor="@color/cg_text_primary"
+                            android:textSize="26sp"
                             android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvFearGreedText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Đang tải..."
+                            android:textColor="@color/cg_text_secondary"
+                            android:textSize="12sp" />
                     </LinearLayout>
+                </RelativeLayout>
+            </LinearLayout>
+
+            <!-- Card 2: Global Market Cap & 24h Volume -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card_flat"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Tổng vốn hóa"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvGlobalMarketCap"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="$--"
+                        android:textColor="@color/cg_text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Global Market Cap"
+                        android:textColor="@color/cg_text_hint"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginHorizontal="14dp"
+                    android:background="@color/cg_divider" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Khối lượng 24h"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvGlobalVolume"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="$--"
+                        android:textColor="@color/cg_text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="24h Volume ($)"
+                        android:textColor="@color/cg_text_hint"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Card 3: Altcoin Season Index -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card_flat"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentStart="true"
+                        android:layout_centerVertical="true"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Altcoin Season Index"
+                        android:textColor="@color/cg_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvAltcoinIndex"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
+                        android:fontFamily="sans-serif-medium"
                         android:text="39 / 100"
-                        android:textColor="#1E1E1E"
-                        android:textSize="22sp"
+                        android:textColor="@color/cg_text_primary"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
+                </RelativeLayout>
 
-                    <RelativeLayout
-                        android:layout_width="match_parent"
+                <ProgressBar
+                    android:id="@+id/pbAltcoinSeason"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="7dp"
+                    android:layout_marginTop="12dp"
+                    android:max="100"
+                    android:progress="39"
+                    android:progressDrawable="@drawable/bg_altcoin_season" />
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp">
+                        android:layout_alignParentStart="true"
+                        android:text="Bitcoin Season"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="11sp" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_alignParentStart="true"
-                            android:text="Bitcoin Season"
-                            android:textColor="#757575"
-                            android:textSize="11sp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentEnd="true"
+                        android:text="Altcoin Season"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="11sp" />
+                </RelativeLayout>
+            </LinearLayout>
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_alignParentEnd="true"
-                            android:text="Altcoin Season"
-                            android:textColor="#757575"
-                            android:textSize="11sp" />
-                    </RelativeLayout>
-
-                    <!-- Thanh Progress Bar giả lập UI Altcoin Season -->
-                    <ProgressBar
-                        android:id="@+id/pbAltcoinSeason"
-                        style="?android:attr/progressBarStyleHorizontal"
-                        android:layout_width="match_parent"
-                        android:layout_height="8dp"
-                        android:layout_marginTop="4dp"
-                        android:max="100"
-                        android:progress="39"
-                        android:progressDrawable="@drawable/bg_altcoin_season" />
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- PHẦN TOP GAINERS & LOSERS GIỮ NGUYÊN -->
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- Top Gainers Section -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="📈 Top Token Tăng Giá"
-                android:textColor="#1E1E1E"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="22dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="16dp"
+                    android:background="@drawable/bg_change_up" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Top tăng giá 24h"
+                    android:textColor="@color/cg_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvGainers"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:clipToPadding="false"
-                android:paddingEnd="16dp" />
+                android:layout_marginTop="10dp"
+                android:clipToPadding="false" />
 
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- Top Losers Section -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="📉 Top Token Giảm Giá"
-                android:textColor="#1E1E1E"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="16dp"
+                    android:background="@drawable/bg_change_down" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Top giảm giá 24h"
+                    android:textColor="@color/cg_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvLosers"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:clipToPadding="false"
-                android:paddingEnd="16dp"
-                android:paddingBottom="40dp" />
+                android:paddingBottom="16dp" />
 
         </LinearLayout>
     </ScrollView>

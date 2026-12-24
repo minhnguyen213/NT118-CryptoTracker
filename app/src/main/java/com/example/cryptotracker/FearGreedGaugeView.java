@@ -19,14 +19,14 @@ public class FearGreedGaugeView extends View {
         paintBackground = new Paint();
         paintBackground.setAntiAlias(true);
         paintBackground.setStyle(Paint.Style.STROKE);
-        paintBackground.setStrokeWidth(30f);
+        paintBackground.setStrokeWidth(24f);
         paintBackground.setStrokeCap(Paint.Cap.ROUND);
-        paintBackground.setColor(Color.parseColor("#E0E0E0"));
+        paintBackground.setColor(Color.parseColor("#E5E8EE"));
 
         paintValue = new Paint();
         paintValue.setAntiAlias(true);
         paintValue.setStyle(Paint.Style.STROKE);
-        paintValue.setStrokeWidth(30f);
+        paintValue.setStrokeWidth(24f);
         paintValue.setStrokeCap(Paint.Cap.ROUND);
 
         rectF = new RectF();
@@ -35,7 +35,7 @@ public class FearGreedGaugeView extends View {
     public void setScore(int score) {
         this.score = score;
         invalidate();
-}
+    }
 
     @Override
     protected void onDraw(Canvas canvas) {
@@ -43,15 +43,15 @@ public class FearGreedGaugeView extends View {
         int width = getWidth();
         int height = getHeight();
 
-        rectF.set(40f, 40f, width - 40f, (height * 2) - 40f);
+        rectF.set(32f, 32f, width - 32f, (height * 2) - 32f);
 
         canvas.drawArc(rectF, 180f, 180f, false, paintBackground);
 
-        if (score <= 25) paintValue.setColor(Color.parseColor("#F44336"));
-        else if (score <= 45) paintValue.setColor(Color.parseColor("#FF9800"));
-        else if (score <= 55) paintValue.setColor(Color.parseColor("#9E9E9E"));
-        else if (score <= 75) paintValue.setColor(Color.parseColor("#8BC34A"));
-        else paintValue.setColor(Color.parseColor("#4CAF50"));
+        if (score <= 25) paintValue.setColor(Color.parseColor("#E23C59"));
+        else if (score <= 45) paintValue.setColor(Color.parseColor("#F59E0B"));
+        else if (score <= 55) paintValue.setColor(Color.parseColor("#8A94A6"));
+        else if (score <= 75) paintValue.setColor(Color.parseColor("#4ADE80"));
+        else paintValue.setColor(Color.parseColor("#26B070"));
 
         float sweepAngle = (score / 100f) * 180f;
         canvas.drawArc(rectF, 180f, sweepAngle, false, paintValue);

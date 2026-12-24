@@ -3,31 +3,55 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F7F9"
-    android:fillViewport="true">
+    android:background="@color/cg_bg_primary"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:orientation="vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Quy đổi tỷ giá"
-            android:textColor="#1E1E1E"
-            android:textSize="26sp"
-            android:textStyle="bold" />
+        <!-- Top Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
 
-        <androidx.cardview.widget.CardView
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="Quy đổi"
+                android:textColor="@color/cg_text_primary"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="Crypto / Fiat"
+                android:textColor="@color/cg_text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.8dp"
+            android:background="@color/cg_divider" />
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="4dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="28dp">
 
+            <!-- Flat Swap Container -->
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
@@ -36,16 +60,18 @@
                     android:id="@+id/layoutFrom"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_flat"
                     android:orientation="vertical"
-                    android:padding="20dp"
+                    android:padding="18dp"
                     app:layout_constraintTop_toTopOf="parent">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Bán"
-                        android:textColor="#757575"
-                        android:textSize="14sp" />
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Từ"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="12sp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -56,9 +82,9 @@
 
                         <Spinner
                             android:id="@+id/spinnerFrom"
-                            android:layout_width="110dp"
-                            android:layout_height="50dp"
-                            android:backgroundTint="#2196F3" />
+                            android:layout_width="116dp"
+                            android:layout_height="44dp"
+                            android:backgroundTint="@color/cg_text_primary" />
 
                         <EditText
                             android:id="@+id/etAmountFrom"
@@ -66,37 +92,33 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:background="@null"
+                            android:fontFamily="sans-serif-medium"
                             android:gravity="end"
                             android:inputType="numberDecimal"
                             android:text="1"
-                            android:textColor="#1E1E1E"
-                            android:textSize="28sp"
+                            android:textColor="@color/cg_text_primary"
+                            android:textSize="26sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
-
-                <View
-                    android:id="@+id/divider"
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#E0E0E0"
-                    app:layout_constraintTop_toBottomOf="@id/layoutFrom" />
 
                 <LinearLayout
                     android:id="@+id/layoutTo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="#FAFAFA"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_card_flat"
                     android:orientation="vertical"
-                    android:padding="20dp"
-                    app:layout_constraintTop_toBottomOf="@id/divider">
+                    android:padding="18dp"
+                    app:layout_constraintTop_toBottomOf="@id/layoutFrom">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Mua"
-                        android:textColor="#757575"
-                        android:textSize="14sp" />
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Sang"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="12sp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -107,81 +129,89 @@
 
                         <Spinner
                             android:id="@+id/spinnerTo"
-                            android:layout_width="110dp"
-                            android:layout_height="50dp"
-                            android:backgroundTint="#2196F3" />
+                            android:layout_width="116dp"
+                            android:layout_height="44dp"
+                            android:backgroundTint="@color/cg_text_primary" />
 
                         <TextView
                             android:id="@+id/tvAmountTo"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:fontFamily="sans-serif-medium"
                             android:gravity="end"
                             android:text="0.00"
-                            android:textColor="#4CAF50"
-                            android:textSize="28sp"
+                            android:textColor="@color/cg_green"
+                            android:textSize="26sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
 
                 <androidx.cardview.widget.CardView
                     android:id="@+id/btnSwap"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    app:cardBackgroundColor="#2196F3"
-                    app:cardCornerRadius="22dp"
-                    app:cardElevation="6dp"
-                    app:layout_constraintBottom_toBottomOf="@id/divider"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    app:cardBackgroundColor="@color/cg_text_primary"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp"
+                    app:layout_constraintBottom_toTopOf="@id/layoutTo"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="@id/divider">
+                    app:layout_constraintTop_toBottomOf="@id/layoutFrom">
 
                     <ImageView
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:padding="10dp"
-                        android:src="@android:drawable/ic_popup_sync"
-                        app:tint="#FFFFFF" />
+                        android:padding="9dp"
+                        android:src="@drawable/ic_swap_vert" />
                 </androidx.cardview.widget.CardView>
-
             </androidx.constraintlayout.widget.ConstraintLayout>
-        </androidx.cardview.widget.CardView>
 
-        <TextView
-            android:id="@+id/tvExchangeRate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:text="Đang tải dữ liệu tỷ giá..."
-            android:textColor="#9E9E9E"
-            android:textSize="13sp" />
+            <TextView
+                android:id="@+id/tvExchangeRate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center"
+                android:text="Đang tải dữ liệu tỷ giá..."
+                android:textColor="@color/cg_text_secondary"
+                android:textSize="13sp" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="Tỷ giá Ngoại tệ (VND)"
-            android:textColor="#1E1E1E"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            <!-- Fiat Rates Header -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="26dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="40dp"
-            app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="2dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Tỷ giá ngoại tệ"
+                    android:textColor="@color/cg_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Quy đổi VND"
+                    android:textColor="@color/cg_text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/layoutFiatRates"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card_flat"
                 android:orientation="vertical"
-                android:padding="16dp" />
-        </androidx.cardview.widget.CardView>
-
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="6dp" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

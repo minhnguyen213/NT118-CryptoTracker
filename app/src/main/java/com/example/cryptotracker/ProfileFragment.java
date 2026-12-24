@@ -1,6 +1,8 @@
 package com.example.cryptotracker;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -8,7 +10,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -33,27 +37,43 @@ public class ProfileFragment extends Fragment {
     public static final String SUPABASE_KEY =
             "sb_publishable_jikpuVbEvGxpSL2qu5fmDQ_UQqVJ_kj";
 
-    private LinearLayout layoutGuest, layoutLoggedIn;
+    private ScrollView layoutProfileMain, layoutLoginForm;
+    private LinearLayout layoutAccountHeader, btnWatchlist, btnLogout;
+    private LinearLayout rowAlerts, rowLanguage, rowCurrency, rowShare, rowAbout;
+    private ImageView ivHeaderChevron, btnBackLogin;
+    private TextView tvProfileEmail, tvProfileSub;
     private EditText etEmail, etPassword;
     private Button btnLogin, btnRegister;
-    private TextView tvProfileEmail, btnWatchlist, btnLogout;
 
     private SharedPreferences sharedPreferences;
+    private boolean isLoggedIn = false;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_profile, container, false);
 
-        layoutGuest = view.findViewById(R.id.layoutGuest);
-        layoutLoggedIn = view.findViewById(R.id.layoutLoggedIn);
+        layoutProfileMain = view.findViewById(R.id.layoutProfileMain);
+        layoutLoginForm = view.findViewById(R.id.layoutLoginForm);
+        layoutAccountHeader = view.findViewById(R.id.layoutAccountHeader);
+        ivHeaderChevron = view.findViewById(R.id.ivHeaderChevron);
+        btnBackLogin = view.findViewById(R.id.btnBackLogin);
+
+        tvProfileEmail = view.findViewById(R.id.tvProfileEmail);
+        tvProfileSub = view.findViewById(R.id.tvProfileSub);
+        btnWatchlist = view.findViewById(R.id.btnWatchlist);
+        btnLogout = view.findViewById(R.id.btnLogout);
+
+        rowAlerts = view.findViewById(R.id.rowAlerts);
+        rowLanguage = view.findViewById(R.id.rowLanguage);
+        rowCurrency = view.findViewById(R.id.rowCurrency);
+        rowShare = view.findViewById(R.id.rowShare);
+        rowAbout = view.findViewById(R.id.rowAbout);
+
         etEmail = view.findViewById(R.id.etEmail);
         etPassword = view.findViewById(R.id.etPassword);
         btnLogin = view.findViewById(R.id.btnLogin);
         btnRegister = view.findViewById(R.id.btnRegister);
-        tvProfileEmail = view.findViewById(R.id.tvProfileEmail);
-        btnWatchlist = view.findViewById(R.id.btnWatchlist);
-        btnLogout = view.findViewById(R.id.btnLogout);
 
         sharedPreferences = requireActivity().getSharedPreferences("AuthPrefs", Context.MODE_PRIVATE);
 
@@ -67,17 +87,38 @@ public class ProfileFragment extends Fragment {
         String savedEmail = sharedPreferences.getString("user_email", null);
         String savedToken = sharedPreferences.getString("access_token", null);
 
-        if (savedEmail != null && savedToken != null) {
-            layoutGuest.setVisibility(View.GONE);
-            layoutLoggedIn.setVisibility(View.VISIBLE);
+        isLoggedIn = (savedEmail != null && savedToken != null);
+
+        if (isLoggedIn) {
             tvProfileEmail.setText(savedEmail);
+            tvProfileEmail.setTextSize(18f);
+            tvProfileSub.setVisibility(View.VISIBLE);
+            ivHeaderChevron.setVisibility(View.GONE);
+            btnLogout.setVisibility(View.VISIBLE);
+            layoutLoginForm.setVisibility(View.GONE);
+            layoutProfileMain.setVisibility(View.VISIBLE);
         } else {
-            layoutGuest.setVisibility(View.VISIBLE);
-            layoutLoggedIn.setVisibility(View.GONE);
+            tvProfileEmail.setText("Đăng nhập / Đăng ký");
+            tvProfileEmail.setTextSize(20f);
+            tvProfileSub.setVisibility(View.GONE);
+            ivHeaderChevron.setVisibility(View.VISIBLE);
+            btnLogout.setVisibility(View.GONE);
         }
     }
 
     private void setupListeners() {
+        layoutAccountHeader.setOnClickListener(v -> {
+            if (!isLoggedIn) {
+                layoutProfileMain.setVisibility(View.GONE);
+                layoutLoginForm.setVisibility(View.VISIBLE);
+            }
+        });
+
+        btnBackLogin.setOnClickListener(v -> {
+            layoutLoginForm.setVisibility(View.GONE);
+            layoutProfileMain.setVisibility(View.VISIBLE);
+        });
+
         btnRegister.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.registerFragment));
 
         btnLogin.setOnClickListener(v -> performLogin());
@@ -89,8 +130,40 @@ public class ProfileFragment extends Fragment {
         });
 
         btnWatchlist.setOnClickListener(v -> {
-            Toast.makeText(getContext(), "Tính năng Watchlist đang phát triển", Toast.LENGTH_SHORT).show();
+            if (!isLoggedIn) {
+                Toast.makeText(getContext(), "Vui lòng đăng nhập để sử dụng Watchlist", Toast.LENGTH_SHORT).show();
+                layoutProfileMain.setVisibility(View.GONE);
+                layoutLoginForm.setVisibility(View.VISIBLE);
+            } else {
+                Toast.makeText(getContext(), "Tính năng Watchlist đang được hoàn thiện", Toast.LENGTH_SHORT).show();
+            }
         });
+
+        rowAlerts.setOnClickListener(v ->
+                Toast.makeText(getContext(), "Cảnh báo giá sẽ sớm cập nhật", Toast.LENGTH_SHORT).show()
+        );
+
+        rowLanguage.setOnClickListener(v ->
+                Toast.makeText(getContext(), "Ngôn ngữ hiện tại: Tiếng Việt", Toast.LENGTH_SHORT).show()
+        );
+
+        rowCurrency.setOnClickListener(v ->
+                Toast.makeText(getContext(), "Đơn vị mặc định: USD", Toast.LENGTH_SHORT).show()
+        );
+
+        rowShare.setOnClickListener(v -> {
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.setType("text/plain");
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, "CryptoTracker");
+            shareIntent.putExtra(Intent.EXTRA_TEXT, "Theo dõi thị trường tiền mã hóa thời gian thực với CryptoTracker (NT118 - UIT).");
+            startActivity(Intent.createChooser(shareIntent, "Chia sẻ CryptoTracker"));
+        });
+
+        rowAbout.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
+                .setTitle("CryptoTracker")
+                .setMessage("Phiên bản 1.0\nĐồ án môn Phát triển ứng dụng trên thiết bị di động (NT118 - UIT).\nTheo dõi giá và phân tích thị trường tiền mã hóa thời gian thực.")
+                .setPositiveButton("Đóng", null)
+                .show());
     }
 
     private void performLogin() {
@@ -104,7 +177,7 @@ public class ProfileFragment extends Fragment {
 
         btnLogin.setEnabled(false);
         btnRegister.setEnabled(false);
-        btnLogin.setText("Đang Đăng nhập...");
+        btnLogin.setText("Đang đăng nhập...");
 
         OkHttpClient client = new OkHttpClient();
         try {
@@ -135,11 +208,14 @@ public class ProfileFragment extends Fragment {
                         try {
                             JSONObject jsonRes = new JSONObject(responseData);
                             String accessToken = jsonRes.getString("access_token");
-                            String userEmail = jsonRes.getJSONObject("user").getString("email");
+                            JSONObject userObj = jsonRes.getJSONObject("user");
+                            String userEmail = userObj.getString("email");
+                            String userId = userObj.optString("id", "");
 
                             sharedPreferences.edit()
                                     .putString("access_token", accessToken)
                                     .putString("user_email", userEmail)
+                                    .putString("user_id", userId)
                                     .apply();
 
                             if (getActivity() != null) {
@@ -175,7 +251,7 @@ public class ProfileFragment extends Fragment {
             getActivity().runOnUiThread(() -> {
                 btnLogin.setEnabled(true);
                 btnRegister.setEnabled(true);
-                btnLogin.setText("Đăng Nhập");
+                btnLogin.setText("Đăng nhập");
                 if (errorMessage != null) {
                     Toast.makeText(getContext(), errorMessage, Toast.LENGTH_SHORT).show();
                 }

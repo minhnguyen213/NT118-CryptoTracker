@@ -41,6 +41,8 @@ public class TrendingAdapter extends RecyclerView.Adapter<TrendingAdapter.Trendi
 
         if (coin.getCurrentPrice() < 0.01) {
             holder.tvTrendingPrice.setText(String.format("$%.6f", coin.getCurrentPrice()));
+        } else if (coin.getCurrentPrice() < 1.0) {
+            holder.tvTrendingPrice.setText(String.format("$%.4f", coin.getCurrentPrice()));
         } else {
             holder.tvTrendingPrice.setText(String.format("$%,.2f", coin.getCurrentPrice()));
         }
@@ -48,16 +50,17 @@ public class TrendingAdapter extends RecyclerView.Adapter<TrendingAdapter.Trendi
         double change = coin.getPriceChangePercentage24h();
         if (change >= 0) {
             holder.tvTrendingChange.setText(String.format("+%.2f%%", change));
-            holder.tvTrendingChange.setTextColor(Color.parseColor("#4CAF50"));
-            holder.tvTrendingChange.setBackgroundColor(Color.parseColor("#E8F5E9"));
+            holder.tvTrendingChange.setTextColor(Color.parseColor("#26B070"));
+            holder.tvTrendingChange.setBackgroundResource(R.drawable.bg_badge_up_soft);
         } else {
             holder.tvTrendingChange.setText(String.format("%.2f%%", change));
-            holder.tvTrendingChange.setTextColor(Color.parseColor("#F44336"));
-            holder.tvTrendingChange.setBackgroundColor(Color.parseColor("#FFEBEE"));
+            holder.tvTrendingChange.setTextColor(Color.parseColor("#E23C59"));
+            holder.tvTrendingChange.setBackgroundResource(R.drawable.bg_badge_down_soft);
         }
 
         Glide.with(holder.itemView.getContext())
                 .load(coin.getImageUrl())
+                .circleCrop()
                 .placeholder(R.drawable.ic_market)
                 .into(holder.ivTrendingLogo);
 

@@ -229,14 +229,14 @@ public class ConvertFragment extends Fragment {
 
         TextView tvSymbol = new TextView(getContext());
         tvSymbol.setText(symbol);
-        tvSymbol.setTextSize(16);
-        tvSymbol.setTextColor(Color.parseColor("#1E1E1E"));
+        tvSymbol.setTextSize(15);
+        tvSymbol.setTextColor(Color.parseColor("#14171F"));
         tvSymbol.setTypeface(null, android.graphics.Typeface.BOLD);
 
         TextView tvName = new TextView(getContext());
         tvName.setText(fullName);
-        tvName.setTextSize(13);
-        tvName.setTextColor(Color.parseColor("#757575"));
+        tvName.setTextSize(12);
+        tvName.setTextColor(Color.parseColor("#7E8696"));
 
         leftCol.addView(tvSymbol);
         leftCol.addView(tvName);
@@ -244,8 +244,8 @@ public class ConvertFragment extends Fragment {
         TextView tvRate = new TextView(getContext());
         tvRate.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.5f));
         tvRate.setText(String.format("%,.0f ₫", rateInVnd));
-        tvRate.setTextSize(16);
-        tvRate.setTextColor(Color.parseColor("#4CAF50"));
+        tvRate.setTextSize(15);
+        tvRate.setTextColor(Color.parseColor("#26B070"));
         tvRate.setTypeface(null, android.graphics.Typeface.BOLD);
         tvRate.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
 
@@ -256,7 +256,7 @@ public class ConvertFragment extends Fragment {
 
         View divider = new View(getContext());
         divider.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        divider.setBackgroundColor(Color.parseColor("#EEEEEE"));
+        divider.setBackgroundColor(Color.parseColor("#E8ECF2"));
         layoutFiatRates.addView(divider);
     }
 

@@ -15,9 +15,13 @@ import java.util.Map;
 
 public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoViewHolder> {
 
+    private static final int COLOR_PRICE_DEFAULT = Color.parseColor("#14171F");
+    private static final int COLOR_UP = Color.parseColor("#26B070");
+    private static final int COLOR_DOWN = Color.parseColor("#E23C59");
+
     private List<CryptoCoin> coinList;
-    private Map<String, Integer> symbolToIndexMap = new HashMap<>();
-    private Map<String, Long> lastUpdateMap = new HashMap<>();
+    private final Map<String, Integer> symbolToIndexMap = new HashMap<>();
+    private final Map<String, Long> lastUpdateMap = new HashMap<>();
 
     public CryptoAdapter(List<CryptoCoin> coinList) {
         this.coinList = coinList;
@@ -37,6 +41,7 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
 
     private void buildIndexMap() {
         symbolToIndexMap.clear();
+        if (coinList == null) return;
         for (int i = 0; i < coinList.size(); i++) {
             String binanceSymbol = coinList.get(i).getSymbol().toUpperCase() + "USDT";
             symbolToIndexMap.put(binanceSymbol, i);
@@ -46,7 +51,6 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
     public void updatePriceRealTime(String binanceSymbol, double newPrice) {
         Integer index = symbolToIndexMap.get(binanceSymbol);
         if (index != null && index < coinList.size()) {
-
             long currentTime = System.currentTimeMillis();
             if (lastUpdateMap.containsKey(binanceSymbol)) {
                 if (currentTime - lastUpdateMap.get(binanceSymbol) < 1000) {
@@ -80,18 +84,15 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
             String payload = (String) payloads.get(0);
             CryptoCoin coin = coinList.get(position);
 
-            holder.tvCoinPrice.setText(String.format("$%,.2f", coin.getCurrentPrice()));
+            holder.tvCoinPrice.setText(formatPrice(coin.getCurrentPrice()));
 
             if ("PRICE_UP".equals(payload)) {
-                holder.tvCoinPrice.setTextColor(Color.parseColor("#4CAF50"));
+                holder.tvCoinPrice.setTextColor(COLOR_UP);
             } else if ("PRICE_DOWN".equals(payload)) {
-                holder.tvCoinPrice.setTextColor(Color.parseColor("#F44336"));
+                holder.tvCoinPrice.setTextColor(COLOR_DOWN);
             }
 
-            holder.tvCoinPrice.postDelayed(() -> {
-                holder.tvCoinPrice.setTextColor(Color.parseColor("#000000"));
-            }, 500);
-
+            holder.tvCoinPrice.postDelayed(() -> holder.tvCoinPrice.setTextColor(COLOR_PRICE_DEFAULT), 500);
         } else {
             super.onBindViewHolder(holder, position, payloads);
         }
@@ -101,25 +102,27 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
     public void onBindViewHolder(@NonNull CryptoViewHolder holder, int position) {
         CryptoCoin coin = coinList.get(position);
 
-        holder.tvCoinName.setText(coin.getName());
         holder.tvCoinSymbol.setText(coin.getSymbol().toUpperCase());
-        holder.tvCoinPrice.setText(String.format("$%,.2f", coin.getCurrentPrice()));
-
-        holder.tvCoinPrice.setTextColor(Color.parseColor("#000000"));
+        holder.tvCoinName.setText(coin.getName());
+        holder.tvCoinVolume.setText(formatShortVolume(coin.getTotalVolume()));
+        holder.tvCoinPrice.setText(formatPrice(coin.getCurrentPrice()));
+        holder.tvCoinPrice.setTextColor(COLOR_PRICE_DEFAULT);
 
         double change = coin.getPriceChangePercentage24h();
         if (change >= 0) {
             holder.tvCoinChange.setText(String.format("+%.2f%%", change));
-            holder.tvCoinChange.setTextColor(Color.parseColor("#4CAF50"));
+            holder.tvCoinChange.setBackgroundResource(R.drawable.bg_change_up);
         } else {
             holder.tvCoinChange.setText(String.format("%.2f%%", change));
-            holder.tvCoinChange.setTextColor(Color.parseColor("#F44336"));
+            holder.tvCoinChange.setBackgroundResource(R.drawable.bg_change_down);
         }
 
         Glide.with(holder.itemView.getContext())
                 .load(coin.getImageUrl())
+                .circleCrop()
                 .placeholder(R.drawable.ic_market)
                 .into(holder.ivCoinLogo);
+
         holder.itemView.setOnClickListener(v -> {
             android.os.Bundle bundle = new android.os.Bundle();
             bundle.putString("coinId", coin.getId());
@@ -132,6 +135,30 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
         });
     }
 
+    private String formatPrice(double price) {
+        if (price < 0.01) {
+            return String.format("$%.6f", price);
+        } else if (price < 1.0) {
+            return String.format("$%.4f", price);
+        } else if (price >= 1000.0) {
+            return String.format("$%,.1f", price);
+        } else {
+            return String.format("$%,.2f", price);
+        }
+    }
+
+    private String formatShortVolume(double volume) {
+        if (volume >= 1_000_000_000) {
+            return String.format("$%.1fB", volume / 1_000_000_000.0);
+        } else if (volume >= 1_000_000) {
+            return String.format("$%.1fM", volume / 1_000_000.0);
+        } else if (volume >= 1_000) {
+            return String.format("$%.1fK", volume / 1_000.0);
+        } else {
+            return String.format("$%.0f", volume);
+        }
+    }
+
     @Override
     public int getItemCount() {
         return coinList == null ? 0 : coinList.size();
@@ -139,13 +166,14 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
 
     static class CryptoViewHolder extends RecyclerView.ViewHolder {
         ImageView ivCoinLogo;
-        TextView tvCoinName, tvCoinSymbol, tvCoinPrice, tvCoinChange;
+        TextView tvCoinName, tvCoinSymbol, tvCoinVolume, tvCoinPrice, tvCoinChange;
 
         public CryptoViewHolder(@NonNull View itemView) {
             super(itemView);
             ivCoinLogo = itemView.findViewById(R.id.ivCoinLogo);
             tvCoinName = itemView.findViewById(R.id.tvCoinName);
             tvCoinSymbol = itemView.findViewById(R.id.tvCoinSymbol);
+            tvCoinVolume = itemView.findViewById(R.id.tvCoinVolume);
             tvCoinPrice = itemView.findViewById(R.id.tvCoinPrice);
             tvCoinChange = itemView.findViewById(R.id.tvCoinChange);
         }
