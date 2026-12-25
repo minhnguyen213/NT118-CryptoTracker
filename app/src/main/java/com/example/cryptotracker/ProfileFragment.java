@@ -254,6 +254,7 @@ public class ProfileFragment extends Fragment {
                                     if (!isAdded()) return;
                                     Toast.makeText(getContext(), "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();
                                     sharedViewModel.syncWatchlistIfLoggedIn(true);
+                                    sharedViewModel.syncPortfolioIfLoggedIn(true);
                                     checkLoginState();
                                     resetButtons(null);
                                     etEmail.setText("");

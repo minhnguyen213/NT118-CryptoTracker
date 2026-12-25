@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/cg_bg_primary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Coin Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/layoutEditLogoBox"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_pill_chip">
+
+                <TextView
+                    android:id="@+id/tvEditLogoFallback"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="BT"
+                    android:textColor="@color/cg_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/ivEditLogo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvEditCoinTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="BTC · Bitcoin"
+                    android:textColor="@color/cg_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvEditCurrentMarketPrice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Giá thị trường: $0.00"
+                    android:textColor="@color/cg_text_secondary"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/btnCloseEditDialog"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:padding="5dp"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <!-- Mode Toggle (Visible only when editing an existing holding) -->
+        <LinearLayout
+            android:id="@+id/layoutEditModeToggle"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card_flat"
+            android:orientation="horizontal"
+            android:padding="3dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btnModeBuyMore"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_pill_chip_active"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="Mua thêm"
+                android:textColor="@color/white"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnModeDirectEdit"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="Chỉnh sửa trực tiếp"
+                android:textColor="@color/cg_text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Existing Holding Info Banner -->
+        <TextView
+            android:id="@+id/tvExistingSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_card_flat"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:textColor="@color/cg_text_secondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <!-- Quantity Input -->
+        <TextView
+            android:id="@+id/tvQuantityLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Số lượng"
+            android:textColor="@color/cg_text_primary"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/etHoldingQuantity"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_input_field"
+            android:hint="Ví dụ: 0.5 hoặc 100000"
+            android:inputType="numberDecimal"
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/cg_text_primary"
+            android:textColorHint="@color/cg_text_hint"
+            android:textSize="15sp" />
+
+        <!-- Price Input -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvPriceLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="Giá mua trung bình (USD)"
+                android:textColor="@color/cg_text_primary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnUseMarketPrice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill_chip"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3dp"
+                android:text="Dùng giá hiện tại"
+                android:textColor="@color/cg_text_primary"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <EditText
+            android:id="@+id/etHoldingPrice"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_input_field"
+            android:hint="Giá mỗi coin theo USD"
+            android:inputType="numberDecimal"
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/cg_text_primary"
+            android:textColorHint="@color/cg_text_hint"
+            android:textSize="15sp" />
+
+        <!-- Editable Total Cost / Buy Amount Input (2-way sync with Quantity & Price) -->
+        <TextView
+            android:id="@+id/tvTotalCostLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Tổng vốn đầu tư (USD)"
+            android:textColor="@color/cg_text_primary"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/etHoldingTotalCost"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_input_field"
+            android:hint="Nhập số tiền USD để tự tính số lượng"
+            android:inputType="numberDecimal"
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/cg_text_primary"
+            android:textColorHint="@color/cg_text_hint"
+            android:textSize="15sp" />
+
+        <!-- Weighted Average Preview Hint (Shown in Buy More mode) -->
+        <TextView
+            android:id="@+id/tvPreviewWeightedHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_card_flat"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="9dp"
+            android:textColor="@color/cg_text_secondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <!-- Primary Save Button -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnSaveHolding"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_btn_primary"
+            android:fontFamily="sans-serif-medium"
+            android:stateListAnimator="@null"
+            android:text="Lưu vào danh mục"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Delete Button (Visible only for existing holdings) -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnDeleteHolding"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_btn_danger_soft"
+            android:fontFamily="sans-serif-medium"
+            android:stateListAnimator="@null"
+            android:text="Xóa khỏi danh mục"
+            android:textAllCaps="false"
+            android:textColor="@color/cg_red"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+    </LinearLayout>
+</ScrollView>
