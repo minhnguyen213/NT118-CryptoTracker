@@ -18,10 +18,14 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import androidx.annotation.Nullable;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import retrofit2.Call;
@@ -41,9 +45,29 @@ public class SharedViewModel extends AndroidViewModel {
         void onError(String message, String query);
     }
 
+    public interface WatchlistActionCallback {
+        void onResult(boolean nowInWatchlist, String message);
+    }
+
     private final MutableLiveData<List<CryptoCoin>> coinList = new MutableLiveData<>();
     private final MutableLiveData<Boolean> isLoadingMore = new MutableLiveData<>(false);
     private final MutableLiveData<String> statusMessage = new MutableLiveData<>(null);
+
+    // Watchlist & Auth Session (Single Source of Truth cho Detail / Market / Profile / Watchlist)
+    private final AuthSessionManager authSessionManager;
+    private final WatchlistRepository watchlistRepository;
+    private final MutableLiveData<List<WatchlistItem>> watchlistItems = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<Set<String>> watchlistCoinIds = new MutableLiveData<>(new HashSet<>());
+    private final MutableLiveData<List<CryptoCoin>> watchlistCoins = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<Boolean> isWatchlistLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> sessionExpiredEvent = new MutableLiveData<>(false);
+    private final List<WatchlistItem> cachedWatchlistItems = new ArrayList<>();
+    private final Map<String, CryptoCoin> extraWatchlistMarketCoins = new HashMap<>();
+    private final Set<String> pendingWatchlistCoinIds = new HashSet<>();
+    private boolean isWatchlistLoaded = false;
+    private boolean pendingOpenLoginForm = false;
+    private long lastExtraCoinsFetchMs = 0L;
+    private Call<List<CryptoCoin>> activeExtraWatchlistCall;
 
     private final List<CryptoCoin> accumulatedCoins = new ArrayList<>();
     private final Set<String> loadedCoinIds = new HashSet<>();
@@ -66,8 +90,13 @@ public class SharedViewModel extends AndroidViewModel {
     public SharedViewModel(@NonNull Application application) {
         super(application);
         cachePrefs = application.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE);
+        authSessionManager = new AuthSessionManager(application);
+        watchlistRepository = new WatchlistRepository(authSessionManager);
         restoreDiskCache();
         fetchSupportedExchangeSymbols();
+        if (authSessionManager.isLoggedIn()) {
+            syncWatchlistIfLoggedIn(false);
+        }
     }
 
     public LiveData<List<CryptoCoin>> getCoinList() {
@@ -136,6 +165,7 @@ public class SharedViewModel extends AndroidViewModel {
                         }
                     }
                     coinList.setValue(new ArrayList<>(accumulatedCoins));
+                    rebuildWatchlistCryptoCoins();
                 } else if (response.code() == 429) {
                     statusMessage.setValue("API tạm giới hạn tần suất (429), đang dùng dữ liệu bộ nhớ đệm");
                 } else {
@@ -170,6 +200,7 @@ public class SharedViewModel extends AndroidViewModel {
                 }
                 currentPage = 1;
                 coinList.setValue(new ArrayList<>(accumulatedCoins));
+                rebuildWatchlistCryptoCoins();
             }
         } catch (Exception e) {
             Log.e(TAG, "Không thể đọc Disk Cache: " + e.getMessage());
@@ -412,5 +443,346 @@ public class SharedViewModel extends AndroidViewModel {
 
     public boolean isExchangeCacheReady() {
         return !binanceUsdtSymbols.isEmpty() || !okxUsdtSymbols.isEmpty() || !bybitUsdtSymbols.isEmpty();
+    }
+
+    // ==================== WATCHLIST & AUTH SESSION ====================
+
+    public AuthSessionManager getAuthSessionManager() {
+        return authSessionManager;
+    }
+
+    public boolean isUserLoggedIn() {
+        return authSessionManager.isLoggedIn();
+    }
+
+    public void requestOpenLoginForm() {
+        pendingOpenLoginForm = true;
+    }
+
+    public boolean consumeOpenLoginFormRequest() {
+        boolean requested = pendingOpenLoginForm;
+        pendingOpenLoginForm = false;
+        return requested;
+    }
+
+    public LiveData<List<WatchlistItem>> getWatchlistItems() {
+        return watchlistItems;
+    }
+
+    public LiveData<Set<String>> getWatchlistCoinIds() {
+        return watchlistCoinIds;
+    }
+
+    public LiveData<List<CryptoCoin>> getWatchlistCoins() {
+        return watchlistCoins;
+    }
+
+    public LiveData<Boolean> getIsWatchlistLoading() {
+        return isWatchlistLoading;
+    }
+
+    public LiveData<Boolean> getSessionExpiredEvent() {
+        return sessionExpiredEvent;
+    }
+
+    public void clearSessionExpiredEvent() {
+        sessionExpiredEvent.setValue(false);
+    }
+
+    public boolean isInWatchlist(@Nullable String coinId) {
+        if (coinId == null || coinId.trim().isEmpty()) return false;
+        Set<String> ids = watchlistCoinIds.getValue();
+        return ids != null && ids.contains(coinId.trim());
+    }
+
+    @Nullable
+    public CryptoCoin findCoinBySymbol(@Nullable String symbol) {
+        if (symbol == null || symbol.trim().isEmpty()) return null;
+        String upper = symbol.trim().toUpperCase(Locale.US);
+        for (CryptoCoin coin : accumulatedCoins) {
+            if (coin.getSymbol() != null && upper.equals(coin.getSymbol().toUpperCase(Locale.US))) {
+                return coin;
+            }
+        }
+        for (CryptoCoin coin : extraWatchlistMarketCoins.values()) {
+            if (coin.getSymbol() != null && upper.equals(coin.getSymbol().toUpperCase(Locale.US))) {
+                return coin;
+            }
+        }
+        return null;
+    }
+
+    public void syncWatchlistIfLoggedIn(boolean forceRefresh) {
+        if (!authSessionManager.isLoggedIn()) {
+            resetWatchlistInMemory();
+            return;
+        }
+        if (isWatchlistLoaded && !forceRefresh) {
+            return;
+        }
+        if (Boolean.TRUE.equals(isWatchlistLoading.getValue())) {
+            return;
+        }
+
+        isWatchlistLoading.setValue(true);
+        watchlistRepository.fetchWatchlist(new WatchlistRepository.FetchCallback() {
+            @Override
+            public void onSuccess(@NonNull List<WatchlistItem> items) {
+                isWatchlistLoading.setValue(false);
+                isWatchlistLoaded = true;
+                cachedWatchlistItems.clear();
+                cachedWatchlistItems.addAll(items);
+                publishWatchlistState();
+                fetchMissingWatchlistMarketData();
+            }
+
+            @Override
+            public void onSessionExpired() {
+                isWatchlistLoading.setValue(false);
+                handleWatchlistSessionExpired();
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                isWatchlistLoading.setValue(false);
+                Log.w(TAG, "Fetch watchlist error: " + message);
+                statusMessage.setValue(message);
+            }
+        });
+    }
+
+    public void clearWatchlistOnLogout() {
+        authSessionManager.clearSession();
+        resetWatchlistInMemory();
+    }
+
+    private void resetWatchlistInMemory() {
+        isWatchlistLoaded = false;
+        isWatchlistLoading.setValue(false);
+        pendingWatchlistCoinIds.clear();
+        cachedWatchlistItems.clear();
+        extraWatchlistMarketCoins.clear();
+        if (activeExtraWatchlistCall != null) {
+            activeExtraWatchlistCall.cancel();
+            activeExtraWatchlistCall = null;
+        }
+        watchlistItems.setValue(new ArrayList<>());
+        watchlistCoinIds.setValue(new HashSet<>());
+        watchlistCoins.setValue(new ArrayList<>());
+    }
+
+    private void handleWatchlistSessionExpired() {
+        authSessionManager.clearSession();
+        resetWatchlistInMemory();
+        sessionExpiredEvent.setValue(true);
+        statusMessage.setValue("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
+    }
+
+    public void toggleWatchlist(@NonNull String coinId,
+                                @NonNull String coinSymbol,
+                                @NonNull String coinName,
+                                @Nullable String coinImage,
+                                @Nullable WatchlistActionCallback callback) {
+        String safeId = coinId.trim();
+        String safeSymbol = coinSymbol.trim().toUpperCase(Locale.US);
+        String safeName = coinName.trim().isEmpty() ? safeSymbol : coinName.trim();
+        String safeImage = coinImage != null ? coinImage.trim() : "";
+
+        if (safeId.isEmpty() || !authSessionManager.isLoggedIn()) {
+            return;
+        }
+        if (!pendingWatchlistCoinIds.add(safeId)) {
+            return; // Đang xử lý request trước đó cho chính coin này
+        }
+
+        boolean currentlySaved = isInWatchlist(safeId);
+        List<WatchlistItem> snapshot = new ArrayList<>(cachedWatchlistItems);
+
+        if (currentlySaved) {
+            // Optimistic Remove
+            for (int i = cachedWatchlistItems.size() - 1; i >= 0; i--) {
+                if (safeId.equals(cachedWatchlistItems.get(i).getCoinId())) {
+                    cachedWatchlistItems.remove(i);
+                }
+            }
+            publishWatchlistState();
+
+            watchlistRepository.removeFromWatchlist(safeId, new WatchlistRepository.MutationCallback() {
+                @Override
+                public void onSuccess() {
+                    pendingWatchlistCoinIds.remove(safeId);
+                    if (callback != null) {
+                        callback.onResult(false, "Đã xóa " + safeSymbol + " khỏi Watchlist");
+                    }
+                }
+
+                @Override
+                public void onSessionExpired() {
+                    pendingWatchlistCoinIds.remove(safeId);
+                    handleWatchlistSessionExpired();
+                }
+
+                @Override
+                public void onError(@NonNull String message) {
+                    pendingWatchlistCoinIds.remove(safeId);
+                    // Rollback về trạng thái cũ
+                    cachedWatchlistItems.clear();
+                    cachedWatchlistItems.addAll(snapshot);
+                    publishWatchlistState();
+                    if (callback != null) {
+                        callback.onResult(true, message);
+                    }
+                }
+            });
+        } else {
+            // Optimistic Add
+            WatchlistItem newItem = new WatchlistItem(safeId, safeSymbol, safeName, safeImage, "");
+            cachedWatchlistItems.add(0, newItem);
+            isWatchlistLoaded = true;
+            publishWatchlistState();
+
+            watchlistRepository.addToWatchlist(newItem, new WatchlistRepository.MutationCallback() {
+                @Override
+                public void onSuccess() {
+                    pendingWatchlistCoinIds.remove(safeId);
+                    fetchMissingWatchlistMarketData();
+                    if (callback != null) {
+                        callback.onResult(true, "Đã thêm " + safeSymbol + " vào Watchlist");
+                    }
+                }
+
+                @Override
+                public void onSessionExpired() {
+                    pendingWatchlistCoinIds.remove(safeId);
+                    handleWatchlistSessionExpired();
+                }
+
+                @Override
+                public void onError(@NonNull String message) {
+                    pendingWatchlistCoinIds.remove(safeId);
+                    // Rollback về trạng thái cũ
+                    cachedWatchlistItems.clear();
+                    cachedWatchlistItems.addAll(snapshot);
+                    publishWatchlistState();
+                    if (callback != null) {
+                        callback.onResult(false, message);
+                    }
+                }
+            });
+        }
+    }
+
+    public void removeFromWatchlist(@NonNull String coinId,
+                                    @NonNull String coinSymbol,
+                                    @Nullable WatchlistActionCallback callback) {
+        if (!isInWatchlist(coinId)) return;
+        toggleWatchlist(coinId, coinSymbol, coinSymbol, "", callback);
+    }
+
+    private void publishWatchlistState() {
+        List<WatchlistItem> copy = new ArrayList<>(cachedWatchlistItems);
+        Set<String> idSet = new HashSet<>(copy.size());
+        for (WatchlistItem item : copy) {
+            idSet.add(item.getCoinId());
+        }
+        watchlistItems.setValue(copy);
+        watchlistCoinIds.setValue(idSet);
+        rebuildWatchlistCryptoCoins();
+    }
+
+    private void rebuildWatchlistCryptoCoins() {
+        if (cachedWatchlistItems.isEmpty()) {
+            watchlistCoins.setValue(new ArrayList<>());
+            return;
+        }
+
+        Map<String, CryptoCoin> marketById = new HashMap<>();
+        Map<String, CryptoCoin> marketBySymbol = new HashMap<>();
+        for (CryptoCoin c : accumulatedCoins) {
+            if (c.getId() != null) marketById.put(c.getId(), c);
+            if (c.getSymbol() != null) {
+                String sym = c.getSymbol().toUpperCase(Locale.US);
+                if (!marketBySymbol.containsKey(sym)) {
+                    marketBySymbol.put(sym, c);
+                }
+            }
+        }
+
+        List<CryptoCoin> resolved = new ArrayList<>(cachedWatchlistItems.size());
+        for (WatchlistItem item : cachedWatchlistItems) {
+            CryptoCoin found = marketById.get(item.getCoinId());
+            if (found == null) {
+                found = extraWatchlistMarketCoins.get(item.getCoinId());
+            }
+            if (found == null && item.getCoinId().startsWith("sym:")) {
+                found = marketBySymbol.get(item.getCoinSymbol());
+            }
+            if (found != null) {
+                resolved.add(found);
+            } else {
+                resolved.add(item.toFallbackCryptoCoin());
+            }
+        }
+        watchlistCoins.setValue(resolved);
+    }
+
+    /**
+     * Chỉ gọi 1 request gộp getCoinsByIds cho những coin trong Watchlist chưa có trong RAM
+     * (ví dụ coin user tìm qua Remote Search nằm ngoài Top 100), tránh tốn quota CoinGecko.
+     */
+    private void fetchMissingWatchlistMarketData() {
+        if (cachedWatchlistItems.isEmpty()) return;
+
+        long now = System.currentTimeMillis();
+        if (now - lastExtraCoinsFetchMs < 5000L) return;
+
+        StringBuilder missingIds = new StringBuilder();
+        for (WatchlistItem item : cachedWatchlistItems) {
+            String id = item.getCoinId();
+            if (id.isEmpty() || id.startsWith("sym:")) continue;
+            if (loadedCoinIds.contains(id) || extraWatchlistMarketCoins.containsKey(id)) continue;
+            if (missingIds.length() > 0) missingIds.append(",");
+            missingIds.append(id);
+        }
+
+        if (missingIds.length() == 0) return;
+
+        lastExtraCoinsFetchMs = now;
+        if (activeExtraWatchlistCall != null) {
+            activeExtraWatchlistCall.cancel();
+        }
+        ApiService apiService = RetrofitClient.getClient().create(ApiService.class);
+        activeExtraWatchlistCall = apiService.getCoinsByIds("usd", missingIds.toString(), "market_cap_desc", false);
+        activeExtraWatchlistCall.enqueue(new Callback<List<CryptoCoin>>() {
+            @Override
+            public void onResponse(@NonNull Call<List<CryptoCoin>> call, @NonNull Response<List<CryptoCoin>> response) {
+                if (call.isCanceled()) return;
+                if (response.isSuccessful() && response.body() != null) {
+                    for (CryptoCoin coin : response.body()) {
+                        if (coin.getId() != null) {
+                            extraWatchlistMarketCoins.put(coin.getId(), coin);
+                        }
+                    }
+                    rebuildWatchlistCryptoCoins();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<List<CryptoCoin>> call, @NonNull Throwable t) {
+                if (!call.isCanceled()) {
+                    Log.w(TAG, "Không thể tải thêm giá cho Watchlist ngoài Top 100: " + t.getMessage());
+                }
+            }
+        });
+    }
+
+    @Override
+    protected void onCleared() {
+        super.onCleared();
+        cancelRemoteSearch();
+        if (activeExtraWatchlistCall != null) {
+            activeExtraWatchlistCall.cancel();
+        }
+        watchlistRepository.shutdown();
     }
 }

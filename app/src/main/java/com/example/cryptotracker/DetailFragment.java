@@ -1,6 +1,7 @@
 package com.example.cryptotracker;
 
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -33,6 +34,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import com.bumptech.glide.Glide;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.charts.CombinedChart;
 import com.github.mikephil.charting.components.LimitLine;
@@ -143,7 +145,7 @@ public class DetailFragment extends Fragment {
     private boolean hasMoreHistory = true;
 
     // UI References
-    private ImageView ivDetailLogo;
+    private ImageView ivDetailLogo, btnWatchlistStar;
     private TextView tvDetailSymbol, tvDetailSource, tvTabPrice, tvTabOverview, btnToggleTradingView;
     private View indicatorPrice, indicatorOverview;
     private LinearLayout layoutPriceTab, layoutNativeChart, layoutTradingView, layoutVolumeSection;
@@ -198,6 +200,7 @@ public class DetailFragment extends Fragment {
         populateInitialInfo();
         setupChartsAppearance();
         setupListeners(view);
+        observeWatchlistState();
 
         determineInitialSource();
         loadCandlesForSelectedTimeframe();
@@ -208,7 +211,7 @@ public class DetailFragment extends Fragment {
 
     private void bindViews(View view) {
         ImageView btnBack = view.findViewById(R.id.btnBack);
-        ImageView btnWatchlistStar = view.findViewById(R.id.btnWatchlistStar);
+        btnWatchlistStar = view.findViewById(R.id.btnWatchlistStar);
         ivDetailLogo = view.findViewById(R.id.ivDetailLogo);
         tvDetailSymbol = view.findViewById(R.id.tvDetailSymbol);
         tvDetailSource = view.findViewById(R.id.tvDetailSource);
@@ -257,9 +260,77 @@ public class DetailFragment extends Fragment {
         tvOverviewSource = view.findViewById(R.id.tvOverviewSource);
 
         btnBack.setOnClickListener(v -> Navigation.findNavController(v).navigateUp());
-        btnWatchlistStar.setOnClickListener(v ->
-                Toast.makeText(getContext(), "Tính năng Watchlist sẽ được đồng bộ ở bước tiếp theo", Toast.LENGTH_SHORT).show()
+        btnWatchlistStar.setOnClickListener(this::onWatchlistStarClicked);
+    }
+
+    private void observeWatchlistState() {
+        sharedViewModel.syncWatchlistIfLoggedIn(false);
+        sharedViewModel.getWatchlistCoinIds().observe(getViewLifecycleOwner(), ids -> updateWatchlistStarUi());
+        sharedViewModel.getSessionExpiredEvent().observe(getViewLifecycleOwner(), expired -> {
+            if (Boolean.TRUE.equals(expired)) {
+                updateWatchlistStarUi();
+            }
+        });
+        sharedViewModel.getStatusMessage().observe(getViewLifecycleOwner(), msg -> {
+            if (msg != null && !msg.isEmpty() && getContext() != null) {
+                Toast.makeText(getContext(), msg, Toast.LENGTH_SHORT).show();
+                sharedViewModel.clearStatusMessage();
+            }
+        });
+        updateWatchlistStarUi();
+    }
+
+    private void updateWatchlistStarUi() {
+        if (btnWatchlistStar == null) return;
+        boolean saved = sharedViewModel.isUserLoggedIn() && sharedViewModel.isInWatchlist(coinId);
+        btnWatchlistStar.setImageResource(saved ? R.drawable.ic_star_filled : R.drawable.ic_star_outline);
+        btnWatchlistStar.setContentDescription(saved ? "Bỏ theo dõi" : "Thêm vào danh sách theo dõi");
+    }
+
+    private void onWatchlistStarClicked(View anchor) {
+        if (!sharedViewModel.isUserLoggedIn()) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Lưu vào Watchlist")
+                    .setMessage("Đăng nhập để lưu và đồng bộ danh sách theo dõi trên tài khoản của bạn.")
+                    .setNegativeButton("Để sau", null)
+                    .setPositiveButton("Đăng nhập ngay", (dialog, which) -> navigateToProfileLogin(anchor))
+                    .show();
+            return;
+        }
+
+        if (coinId == null || coinId.trim().isEmpty()) {
+            Toast.makeText(getContext(), "Không xác định được mã coin để lưu", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        sharedViewModel.toggleWatchlist(
+                coinId,
+                coinSymbol,
+                coinName,
+                coinImage,
+                (nowInWatchlist, message) -> {
+                    if (!isAdded()) return;
+                    updateWatchlistStarUi();
+                    if (message != null && !message.isEmpty()) {
+                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                    }
+                }
         );
+    }
+
+    private void navigateToProfileLogin(View anchor) {
+        sharedViewModel.requestOpenLoginForm();
+        if (getActivity() == null) return;
+        BottomNavigationView bottomNav = getActivity().findViewById(R.id.bottom_navigation);
+        if (bottomNav != null && bottomNav.getSelectedItemId() != R.id.profileFragment) {
+            bottomNav.setSelectedItemId(R.id.profileFragment);
+        } else {
+            try {
+                Navigation.findNavController(anchor).popBackStack(R.id.profileFragment, false);
+            } catch (Exception ignored) {
+                Navigation.findNavController(anchor).navigateUp();
+            }
+        }
     }
 
     private void readArguments() {
@@ -276,6 +347,25 @@ public class DetailFragment extends Fragment {
         volume24h = args.getDouble("coinVolume24h", 0.0);
         marketCap = args.getDouble("coinMarketCap", 0.0);
         marketCapRank = args.getInt("coinRank", 0);
+
+        // Xử lý edge case khi mở từ FundingFragment với coin chưa có coinId từ CoinGecko
+        if ((coinId == null || coinId.trim().isEmpty()) && !coinSymbol.isEmpty()) {
+            CryptoCoin matched = sharedViewModel.findCoinBySymbol(coinSymbol);
+            if (matched != null && matched.getId() != null && !matched.getId().isEmpty()) {
+                coinId = matched.getId();
+                if (coinName == null || coinName.trim().isEmpty()) {
+                    coinName = matched.getName() != null ? matched.getName() : coinSymbol;
+                }
+                if (coinImage == null || coinImage.trim().isEmpty()) {
+                    coinImage = matched.getImageUrl() != null ? matched.getImageUrl() : "";
+                }
+            } else {
+                coinId = "sym:" + coinSymbol.toLowerCase(Locale.US);
+            }
+        }
+        if (coinName == null || coinName.trim().isEmpty()) {
+            coinName = coinSymbol;
+        }
     }
 
     private void populateInitialInfo() {

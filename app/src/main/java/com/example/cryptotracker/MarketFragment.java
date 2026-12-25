@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -26,6 +27,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -45,6 +47,7 @@ public class MarketFragment extends Fragment {
     private static final int TAB_ASSETS = 0;
     private static final int TAB_GAINERS = 1;
     private static final int TAB_LOSERS = 2;
+    private static final int TAB_WATCHLIST = 3;
 
     private static final int SORT_MCAP = 0;
     private static final int SORT_VOLUME = 1;
@@ -58,13 +61,16 @@ public class MarketFragment extends Fragment {
     private LinearLayoutManager layoutManager;
     private CryptoAdapter adapter;
     private EditText etSearch;
-    private LinearLayout layoutSearchBar, layoutLoadMore;
-    private TextView tvSearchStatus;
+    private LinearLayout layoutSearchBar, layoutLoadMore, layoutMarketEmptyState;
+    private TextView tvSearchStatus, tvMarketEmptyTitle, tvMarketEmptyDesc;
+    private Button btnMarketEmptyAction;
+    private ImageView btnQuickWatchlist;
 
     private TextView tabMarketWatchlist, tabMarketAssets, tabMarketGainers, tabMarketLosers;
     private TextView tvChipCategory, tvChipSortField, tvSortShort;
 
     private List<CryptoCoin> fullCoinList = new ArrayList<>();
+    private List<CryptoCoin> watchlistCoinList = new ArrayList<>();
     private List<CryptoCoin> remoteSearchResults = new ArrayList<>();
     private String lastRemoteQuery = "";
 
@@ -89,7 +95,11 @@ public class MarketFragment extends Fragment {
         etSearch = view.findViewById(R.id.etSearch);
         layoutSearchBar = view.findViewById(R.id.layoutSearchBar);
         layoutLoadMore = view.findViewById(R.id.layoutLoadMore);
+        layoutMarketEmptyState = view.findViewById(R.id.layoutMarketEmptyState);
         tvSearchStatus = view.findViewById(R.id.tvSearchStatus);
+        tvMarketEmptyTitle = view.findViewById(R.id.tvMarketEmptyTitle);
+        tvMarketEmptyDesc = view.findViewById(R.id.tvMarketEmptyDesc);
+        btnMarketEmptyAction = view.findViewById(R.id.btnMarketEmptyAction);
 
         tabMarketWatchlist = view.findViewById(R.id.tabMarketWatchlist);
         tabMarketAssets = view.findViewById(R.id.tabMarketAssets);
@@ -102,7 +112,7 @@ public class MarketFragment extends Fragment {
 
         ImageView btnToggleSearch = view.findViewById(R.id.btnToggleSearch);
         ImageView btnClearSearch = view.findViewById(R.id.btnClearSearch);
-        ImageView btnQuickWatchlist = view.findViewById(R.id.btnQuickWatchlist);
+        btnQuickWatchlist = view.findViewById(R.id.btnQuickWatchlist);
         LinearLayout chipCategory = view.findViewById(R.id.chipCategory);
         LinearLayout chipSortField = view.findViewById(R.id.chipSortField);
         LinearLayout btnSortDirection = view.findViewById(R.id.btnSortDirection);
@@ -129,6 +139,7 @@ public class MarketFragment extends Fragment {
 
                 String query = etSearch != null ? etSearch.getText().toString().trim() : "";
                 if (!query.isEmpty()) return; // Đang search thì không trigger pagination
+                if (currentTab == TAB_WATCHLIST) return; // Tab Yêu thích không tải phân trang CoinGecko
                 if (categoryLimit > 0) return; // Đang lọc cố định Top 20/50/100
 
                 int totalItemCount = layoutManager.getItemCount();
@@ -167,12 +178,31 @@ public class MarketFragment extends Fragment {
                 sharedViewModel.clearStatusMessage();
             }
         });
+
+        sharedViewModel.getWatchlistCoins().observe(getViewLifecycleOwner(), coins -> {
+            watchlistCoinList = coins != null ? coins : new ArrayList<>();
+            if (currentTab == TAB_WATCHLIST) {
+                applyFilterAndSort();
+                if (!watchlistCoinList.isEmpty() && binanceWebSocket == null) {
+                    startBinanceWebSocket();
+                }
+            }
+        });
+
+        sharedViewModel.getSessionExpiredEvent().observe(getViewLifecycleOwner(), expired -> {
+            if (Boolean.TRUE.equals(expired) && currentTab == TAB_WATCHLIST) {
+                applyFilterAndSort();
+            }
+        });
     }
 
     private void setupHeaderTabs() {
-        tabMarketWatchlist.setOnClickListener(v ->
-                Toast.makeText(getContext(), "Watchlist sẽ được đồng bộ ở bước tiếp theo", Toast.LENGTH_SHORT).show()
-        );
+        tabMarketWatchlist.setOnClickListener(v -> {
+            currentTab = TAB_WATCHLIST;
+            sharedViewModel.syncWatchlistIfLoggedIn(false);
+            updateHeaderTabStyles();
+            applyFilterAndSort();
+        });
 
         tabMarketAssets.setOnClickListener(v -> {
             currentTab = TAB_ASSETS;
@@ -196,9 +226,16 @@ public class MarketFragment extends Fragment {
     }
 
     private void updateHeaderTabStyles() {
+        setTabStyle(tabMarketWatchlist, currentTab == TAB_WATCHLIST);
         setTabStyle(tabMarketAssets, currentTab == TAB_ASSETS);
         setTabStyle(tabMarketGainers, currentTab == TAB_GAINERS);
         setTabStyle(tabMarketLosers, currentTab == TAB_LOSERS);
+
+        if (btnQuickWatchlist != null) {
+            boolean isWatchlist = (currentTab == TAB_WATCHLIST);
+            btnQuickWatchlist.setBackgroundResource(isWatchlist ? R.drawable.bg_pill_gold : R.drawable.bg_pill_chip);
+            btnQuickWatchlist.setImageResource(isWatchlist ? R.drawable.ic_star_filled : R.drawable.ic_star_outline);
+        }
     }
 
     private void setTabStyle(TextView tab, boolean active) {
@@ -238,7 +275,7 @@ public class MarketFragment extends Fragment {
         etSearch.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 String q = etSearch.getText().toString().trim();
-                if (q.length() >= 2) {
+                if (currentTab != TAB_WATCHLIST && q.length() >= 2) {
                     if (pendingRemoteSearch != null) {
                         searchHandler.removeCallbacks(pendingRemoteSearch);
                     }
@@ -280,13 +317,13 @@ public class MarketFragment extends Fragment {
                 }
                 applyFilterAndSort();
 
-                // Tầng 2: Debounce 700ms để tìm trên toàn bộ thị trường CoinGecko
-                if (query.length() >= 2) {
+                // Tầng 2: Debounce 700ms để tìm trên toàn bộ thị trường CoinGecko (chỉ áp dụng ngoài tab Yêu thích)
+                if (currentTab != TAB_WATCHLIST && query.length() >= 2) {
                     tvSearchStatus.setVisibility(View.VISIBLE);
                     tvSearchStatus.setText("Đang tìm \"" + query + "\" trên toàn thị trường...");
                     pendingRemoteSearch = () -> triggerRemoteSearch(query);
                     searchHandler.postDelayed(pendingRemoteSearch, SEARCH_DEBOUNCE_MS);
-                } else {
+                } else if (currentTab != TAB_WATCHLIST) {
                     tvSearchStatus.setVisibility(View.GONE);
                 }
             }
@@ -337,9 +374,16 @@ public class MarketFragment extends Fragment {
     }
 
     private void setupFilterChips(ImageView btnQuickWatchlist, LinearLayout chipCategory, LinearLayout chipSortField, LinearLayout btnSortDirection) {
-        btnQuickWatchlist.setOnClickListener(v ->
-                Toast.makeText(getContext(), "Watchlist sẽ được đồng bộ ở bước tiếp theo", Toast.LENGTH_SHORT).show()
-        );
+        btnQuickWatchlist.setOnClickListener(v -> {
+            if (currentTab == TAB_WATCHLIST) {
+                currentTab = TAB_ASSETS;
+            } else {
+                currentTab = TAB_WATCHLIST;
+                sharedViewModel.syncWatchlistIfLoggedIn(false);
+            }
+            updateHeaderTabStyles();
+            applyFilterAndSort();
+        });
 
         chipCategory.setOnClickListener(v -> {
             PopupMenu popup = new PopupMenu(requireContext(), v);
@@ -407,6 +451,16 @@ public class MarketFragment extends Fragment {
         String query = etSearch != null ? etSearch.getText().toString().trim().toLowerCase() : "";
         boolean isSearching = !query.isEmpty();
 
+        if (currentTab == TAB_WATCHLIST) {
+            applyWatchlistFilterAndSort(query, isSearching);
+            return;
+        }
+
+        if (layoutMarketEmptyState != null) {
+            layoutMarketEmptyState.setVisibility(View.GONE);
+        }
+        rvCryptoList.setVisibility(View.VISIBLE);
+
         List<CryptoCoin> filtered = new ArrayList<>();
         Set<String> addedIds = new HashSet<>();
 
@@ -465,6 +519,95 @@ public class MarketFragment extends Fragment {
         }
 
         adapter.setFilteredList(filtered);
+    }
+
+    private void applyWatchlistFilterAndSort(String query, boolean isSearching) {
+        if (!sharedViewModel.isUserLoggedIn()) {
+            rvCryptoList.setVisibility(View.GONE);
+            tvSearchStatus.setVisibility(View.GONE);
+            if (layoutLoadMore != null) layoutLoadMore.setVisibility(View.GONE);
+            layoutMarketEmptyState.setVisibility(View.VISIBLE);
+            tvMarketEmptyTitle.setText("Đăng nhập để xem Watchlist");
+            tvMarketEmptyDesc.setText("Đồng bộ danh sách đồng coin theo dõi trên tài khoản CryptoTracker của bạn.");
+            btnMarketEmptyAction.setText("Đăng nhập ngay");
+            btnMarketEmptyAction.setOnClickListener(v -> {
+                sharedViewModel.requestOpenLoginForm();
+                if (getActivity() != null) {
+                    BottomNavigationView bottomNav = getActivity().findViewById(R.id.bottom_navigation);
+                    if (bottomNav != null) {
+                        bottomNav.setSelectedItemId(R.id.profileFragment);
+                    }
+                }
+            });
+            adapter.setFilteredList(new ArrayList<>());
+            return;
+        }
+
+        if (watchlistCoinList.isEmpty()) {
+            rvCryptoList.setVisibility(View.GONE);
+            tvSearchStatus.setVisibility(View.GONE);
+            if (layoutLoadMore != null) layoutLoadMore.setVisibility(View.GONE);
+            layoutMarketEmptyState.setVisibility(View.VISIBLE);
+            tvMarketEmptyTitle.setText("Danh sách theo dõi trống");
+            tvMarketEmptyDesc.setText("Nhấn biểu tượng ngôi sao ở trang chi tiết coin để thêm vào Watchlist.");
+            btnMarketEmptyAction.setText("Khám phá tài sản");
+            btnMarketEmptyAction.setOnClickListener(v -> {
+                currentTab = TAB_ASSETS;
+                updateHeaderTabStyles();
+                applyFilterAndSort();
+            });
+            adapter.setFilteredList(new ArrayList<>());
+            return;
+        }
+
+        layoutMarketEmptyState.setVisibility(View.GONE);
+        rvCryptoList.setVisibility(View.VISIBLE);
+
+        List<CryptoCoin> filtered = new ArrayList<>();
+        for (CryptoCoin coin : watchlistCoinList) {
+            if (isSearching) {
+                boolean matchName = coin.getName() != null && coin.getName().toLowerCase().contains(query);
+                boolean matchSymbol = coin.getSymbol() != null && coin.getSymbol().toLowerCase().contains(query);
+                if (!matchName && !matchSymbol) continue;
+            }
+            filtered.add(coin);
+        }
+
+        if (currentSortField == SORT_MCAP) {
+            if (!sortDescending) {
+                Collections.reverse(filtered);
+            }
+        } else {
+            Collections.sort(filtered, (a, b) -> {
+                int cmp;
+                if (currentSortField == SORT_VOLUME) {
+                    cmp = Double.compare(a.getTotalVolume(), b.getTotalVolume());
+                } else if (currentSortField == SORT_PRICE) {
+                    cmp = Double.compare(a.getCurrentPrice(), b.getCurrentPrice());
+                } else {
+                    cmp = Double.compare(a.getPriceChangePercentage24h(), b.getPriceChangePercentage24h());
+                }
+                return sortDescending ? -cmp : cmp;
+            });
+        }
+
+        if (isSearching && filtered.isEmpty()) {
+            tvSearchStatus.setVisibility(View.VISIBLE);
+            tvSearchStatus.setText("Không tìm thấy coin phù hợp trong Watchlist");
+        } else {
+            tvSearchStatus.setVisibility(View.GONE);
+        }
+
+        adapter.setFilteredList(filtered);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (currentTab == TAB_WATCHLIST) {
+            sharedViewModel.syncWatchlistIfLoggedIn(false);
+            applyFilterAndSort();
+        }
     }
 
     private void startBinanceWebSocket() {

@@ -1,9 +1,7 @@
 package com.example.cryptotracker;
 
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,6 +16,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import org.json.JSONObject;
 import java.io.IOException;
@@ -31,21 +30,16 @@ import okhttp3.Response;
 
 public class ProfileFragment extends Fragment {
 
-    public static final String SUPABASE_URL =
-            "https://fcqhzgqgqskallbhmpoo.supabase.co";
-
-    public static final String SUPABASE_KEY =
-            "sb_publishable_jikpuVbEvGxpSL2qu5fmDQ_UQqVJ_kj";
-
     private ScrollView layoutProfileMain, layoutLoginForm;
     private LinearLayout layoutAccountHeader, btnWatchlist, btnLogout;
     private LinearLayout rowAlerts, rowLanguage, rowCurrency, rowShare, rowAbout;
     private ImageView ivHeaderChevron, btnBackLogin;
-    private TextView tvProfileEmail, tvProfileSub;
+    private TextView tvProfileEmail, tvProfileSub, tvWatchlistBadge;
     private EditText etEmail, etPassword;
     private Button btnLogin, btnRegister;
 
-    private SharedPreferences sharedPreferences;
+    private SharedViewModel sharedViewModel;
+    private AuthSessionManager authSessionManager;
     private boolean isLoggedIn = false;
 
     @Nullable
@@ -61,6 +55,7 @@ public class ProfileFragment extends Fragment {
 
         tvProfileEmail = view.findViewById(R.id.tvProfileEmail);
         tvProfileSub = view.findViewById(R.id.tvProfileSub);
+        tvWatchlistBadge = view.findViewById(R.id.tvWatchlistBadge);
         btnWatchlist = view.findViewById(R.id.btnWatchlist);
         btnLogout = view.findViewById(R.id.btnLogout);
 
@@ -75,19 +70,57 @@ public class ProfileFragment extends Fragment {
         btnLogin = view.findViewById(R.id.btnLogin);
         btnRegister = view.findViewById(R.id.btnRegister);
 
-        sharedPreferences = requireActivity().getSharedPreferences("AuthPrefs", Context.MODE_PRIVATE);
+        sharedViewModel = new ViewModelProvider(requireActivity()).get(SharedViewModel.class);
+        authSessionManager = sharedViewModel.getAuthSessionManager();
 
         checkLoginState();
         setupListeners();
+        observeWatchlistState();
+
+        if (!isLoggedIn && sharedViewModel.consumeOpenLoginFormRequest()) {
+            layoutProfileMain.setVisibility(View.GONE);
+            layoutLoginForm.setVisibility(View.VISIBLE);
+        }
 
         return view;
     }
 
-    private void checkLoginState() {
-        String savedEmail = sharedPreferences.getString("user_email", null);
-        String savedToken = sharedPreferences.getString("access_token", null);
+    @Override
+    public void onResume() {
+        super.onResume();
+        checkLoginState();
+        if (!isLoggedIn && sharedViewModel.consumeOpenLoginFormRequest()) {
+            layoutProfileMain.setVisibility(View.GONE);
+            layoutLoginForm.setVisibility(View.VISIBLE);
+        } else if (isLoggedIn) {
+            sharedViewModel.syncWatchlistIfLoggedIn(false);
+        }
+    }
 
-        isLoggedIn = (savedEmail != null && savedToken != null);
+    private void observeWatchlistState() {
+        sharedViewModel.getWatchlistItems().observe(getViewLifecycleOwner(), items -> updateWatchlistBadge());
+        sharedViewModel.getSessionExpiredEvent().observe(getViewLifecycleOwner(), expired -> {
+            if (Boolean.TRUE.equals(expired)) {
+                checkLoginState();
+                sharedViewModel.clearSessionExpiredEvent();
+            }
+        });
+    }
+
+    private void updateWatchlistBadge() {
+        if (tvWatchlistBadge == null) return;
+        if (!isLoggedIn) {
+            tvWatchlistBadge.setText("Watchlist");
+            return;
+        }
+        java.util.List<WatchlistItem> items = sharedViewModel.getWatchlistItems().getValue();
+        int count = items != null ? items.size() : 0;
+        tvWatchlistBadge.setText(count > 0 ? (count + " coin") : "Trống");
+    }
+
+    private void checkLoginState() {
+        String savedEmail = authSessionManager.getUserEmail();
+        isLoggedIn = authSessionManager.isLoggedIn();
 
         if (isLoggedIn) {
             tvProfileEmail.setText(savedEmail);
@@ -104,6 +137,7 @@ public class ProfileFragment extends Fragment {
             ivHeaderChevron.setVisibility(View.VISIBLE);
             btnLogout.setVisibility(View.GONE);
         }
+        updateWatchlistBadge();
     }
 
     private void setupListeners() {
@@ -124,7 +158,7 @@ public class ProfileFragment extends Fragment {
         btnLogin.setOnClickListener(v -> performLogin());
 
         btnLogout.setOnClickListener(v -> {
-            sharedPreferences.edit().clear().apply();
+            sharedViewModel.clearWatchlistOnLogout();
             checkLoginState();
             Toast.makeText(getContext(), "Đã đăng xuất", Toast.LENGTH_SHORT).show();
         });
@@ -135,7 +169,7 @@ public class ProfileFragment extends Fragment {
                 layoutProfileMain.setVisibility(View.GONE);
                 layoutLoginForm.setVisibility(View.VISIBLE);
             } else {
-                Toast.makeText(getContext(), "Tính năng Watchlist đang được hoàn thiện", Toast.LENGTH_SHORT).show();
+                Navigation.findNavController(v).navigate(R.id.watchlistFragment);
             }
         });
 
@@ -188,9 +222,9 @@ public class ProfileFragment extends Fragment {
             RequestBody body = RequestBody.create(MediaType.parse("application/json; charset=utf-8"), jsonBody.toString());
 
             Request request = new Request.Builder()
-                    .url(SUPABASE_URL + "/auth/v1/token?grant_type=password")
-                    .addHeader("apikey", SUPABASE_KEY)
-                    .addHeader("Authorization", "Bearer " + SUPABASE_KEY)
+                    .url(ApiConfig.SUPABASE_URL + "/auth/v1/token?grant_type=password")
+                    .addHeader("apikey", ApiConfig.SUPABASE_KEY)
+                    .addHeader("Authorization", "Bearer " + ApiConfig.SUPABASE_KEY)
                     .post(body)
                     .build();
 
@@ -202,25 +236,24 @@ public class ProfileFragment extends Fragment {
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    String responseData = response.body().string();
+                    String responseData = response.body() != null ? response.body().string() : "";
 
                     if (response.isSuccessful()) {
                         try {
                             JSONObject jsonRes = new JSONObject(responseData);
                             String accessToken = jsonRes.getString("access_token");
+                            String refreshToken = jsonRes.optString("refresh_token", "");
                             JSONObject userObj = jsonRes.getJSONObject("user");
                             String userEmail = userObj.getString("email");
                             String userId = userObj.optString("id", "");
 
-                            sharedPreferences.edit()
-                                    .putString("access_token", accessToken)
-                                    .putString("user_email", userEmail)
-                                    .putString("user_id", userId)
-                                    .apply();
+                            authSessionManager.saveSession(accessToken, refreshToken, userEmail, userId);
 
-                            if (getActivity() != null) {
+                            if (getActivity() != null && isAdded()) {
                                 getActivity().runOnUiThread(() -> {
+                                    if (!isAdded()) return;
                                     Toast.makeText(getContext(), "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();
+                                    sharedViewModel.syncWatchlistIfLoggedIn(true);
                                     checkLoginState();
                                     resetButtons(null);
                                     etEmail.setText("");

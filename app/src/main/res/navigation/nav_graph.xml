@@ -19,4 +19,9 @@
         android:name="com.example.cryptotracker.RegisterFragment"
         android:label="Register"
         tools:layout="@layout/fragment_register" />
+    <fragment
+        android:id="@+id/watchlistFragment"
+        android:name="com.example.cryptotracker.WatchlistFragment"
+        android:label="Watchlist"
+        tools:layout="@layout/fragment_watchlist" />
 </navigation>

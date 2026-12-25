@@ -25,12 +25,6 @@ import okhttp3.Response;
 
 public class RegisterFragment extends Fragment {
 
-    public static final String SUPABASE_URL =
-            "https://fcqhzgqgqskallbhmpoo.supabase.co";
-
-    public static final String SUPABASE_KEY =
-            "sb_publishable_jikpuVbEvGxpSL2qu5fmDQ_UQqVJ_kj";
-
     private EditText etRegEmail, etRegPassword, etRegConfirmPassword;
     private Button btnDoRegister;
 
@@ -81,9 +75,9 @@ public class RegisterFragment extends Fragment {
 
             RequestBody body = RequestBody.create(MediaType.parse("application/json; charset=utf-8"), jsonBody.toString());
             Request request = new Request.Builder()
-                    .url(SUPABASE_URL + "/auth/v1/signup")
-                    .addHeader("apikey", SUPABASE_KEY)
-                    .addHeader("Authorization", "Bearer " + SUPABASE_KEY)
+                    .url(ApiConfig.SUPABASE_URL + "/auth/v1/signup")
+                    .addHeader("apikey", ApiConfig.SUPABASE_KEY)
+                    .addHeader("Authorization", "Bearer " + ApiConfig.SUPABASE_KEY)
                     .post(body)
                     .build();
 
@@ -97,10 +91,14 @@ public class RegisterFragment extends Fragment {
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
                     String responseData = response.body().string();
                     if (response.isSuccessful()) {
-                        if (getActivity() != null) {
+                        if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
+                                if (!isAdded()) return;
                                 Toast.makeText(getContext(), "Tạo tài khoản thành công! Hãy đăng nhập.", Toast.LENGTH_LONG).show();
-                                Navigation.findNavController(getView()).navigateUp();
+                                View root = getView();
+                                if (root != null) {
+                                    Navigation.findNavController(root).navigateUp();
+                                }
                             });
                         }
                     } else {
