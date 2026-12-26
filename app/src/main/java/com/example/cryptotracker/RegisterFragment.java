@@ -38,6 +38,11 @@ public class RegisterFragment extends Fragment {
         etRegConfirmPassword = view.findViewById(R.id.etRegConfirmPassword);
         btnDoRegister = view.findViewById(R.id.btnDoRegister);
         ImageView btnBackRegister = view.findViewById(R.id.btnBackRegister);
+        ImageView btnToggleRegPass = view.findViewById(R.id.btnToggleRegPassword);
+        ImageView btnToggleRegConfirm = view.findViewById(R.id.btnToggleRegConfirmPassword);
+
+        AuthPasswordDialogs.setupPasswordToggle(etRegPassword, btnToggleRegPass);
+        AuthPasswordDialogs.setupPasswordToggle(etRegConfirmPassword, btnToggleRegConfirm);
 
         btnBackRegister.setOnClickListener(v -> Navigation.findNavController(v).navigateUp());
 

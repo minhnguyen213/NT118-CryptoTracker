@@ -124,9 +124,9 @@
                     android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
 
-            <!-- Menu Item 2: Price Alerts -->
+            <!-- Menu Item 2: Change Password (Visible only when Logged In) -->
             <LinearLayout
-                android:id="@+id/rowAlerts"
+                android:id="@+id/rowChangePassword"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:background="?attr/selectableItemBackground"
@@ -134,12 +134,13 @@
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="20dp">
+                android:paddingHorizontal="20dp"
+                android:visibility="gone">
 
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/ic_bell" />
+                    android:src="@drawable/ic_lock" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -147,7 +148,7 @@
                     android:layout_marginStart="16dp"
                     android:layout_weight="1"
                     android:fontFamily="sans-serif-medium"
-                    android:text="Cảnh báo"
+                    android:text="Đổi mật khẩu"
                     android:textColor="@color/cg_text_primary"
                     android:textSize="15sp" />
 
@@ -157,89 +158,7 @@
                     android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
 
-            <!-- Menu Item 3: Language -->
-            <LinearLayout
-                android:id="@+id/rowLanguage"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:background="?attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="20dp">
-
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_language" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_weight="1"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="Ngôn ngữ"
-                    android:textColor="@color/cg_text_primary"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:text="Tiếng Việt"
-                    android:textColor="@color/cg_text_secondary"
-                    android:textSize="14sp" />
-
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:src="@drawable/ic_chevron_right" />
-            </LinearLayout>
-
-            <!-- Menu Item 4: Currency -->
-            <LinearLayout
-                android:id="@+id/rowCurrency"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:background="?attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="20dp">
-
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_currency" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_weight="1"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="Đơn vị tiền tệ"
-                    android:textColor="@color/cg_text_primary"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:text="USD"
-                    android:textColor="@color/cg_text_secondary"
-                    android:textSize="14sp" />
-
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:src="@drawable/ic_chevron_right" />
-            </LinearLayout>
-
-            <!-- Menu Item 5: Share -->
+            <!-- Menu Item 3: Share -->
             <LinearLayout
                 android:id="@+id/rowShare"
                 android:layout_width="match_parent"
@@ -382,7 +301,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Đăng nhập CryptoTracker để đồng bộ danh sách theo dõi"
+                android:text="Đăng nhập CryptoTracker để đồng bộ Danh sách theo dõi và Danh mục đầu tư"
                 android:textColor="@color/cg_text_secondary"
                 android:textSize="14sp" />
 
@@ -417,24 +336,55 @@
                 android:textColor="@color/cg_text_primary"
                 android:textSize="13sp" />
 
-            <EditText
-                android:id="@+id/etPassword"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_input_field"
-                android:hint="Nhập mật khẩu"
-                android:inputType="textPassword"
-                android:paddingHorizontal="16dp"
-                android:textColor="@color/cg_text_primary"
-                android:textColorHint="@color/cg_text_hint"
-                android:textSize="15sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="8dp">
+
+                <EditText
+                    android:id="@+id/etPassword"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="Nhập mật khẩu"
+                    android:inputType="textPassword"
+                    android:textColor="@color/cg_text_primary"
+                    android:textColorHint="@color/cg_text_hint"
+                    android:textSize="15sp" />
+
+                <ImageView
+                    android:id="@+id/btnToggleLoginPassword"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Xem mật khẩu"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_eye_open" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnForgotPassword"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif-medium"
+                android:paddingVertical="4dp"
+                android:text="Quên mật khẩu?"
+                android:textColor="@color/cg_text_secondary"
+                android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnLogin"
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
-                android:layout_marginTop="26dp"
+                android:layout_marginTop="18dp"
                 android:background="@drawable/bg_btn_primary"
                 android:fontFamily="sans-serif-medium"
                 android:stateListAnimator="@null"

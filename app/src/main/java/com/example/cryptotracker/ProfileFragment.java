@@ -31,10 +31,10 @@ import okhttp3.Response;
 public class ProfileFragment extends Fragment {
 
     private ScrollView layoutProfileMain, layoutLoginForm;
-    private LinearLayout layoutAccountHeader, btnWatchlist, btnLogout;
-    private LinearLayout rowAlerts, rowLanguage, rowCurrency, rowShare, rowAbout;
-    private ImageView ivHeaderChevron, btnBackLogin;
-    private TextView tvProfileEmail, tvProfileSub, tvWatchlistBadge;
+    private LinearLayout layoutAccountHeader, btnWatchlist, rowChangePassword, btnLogout;
+    private LinearLayout rowShare, rowAbout;
+    private ImageView ivHeaderChevron, btnBackLogin, btnToggleLoginPassword;
+    private TextView tvProfileEmail, tvProfileSub, tvWatchlistBadge, btnForgotPassword;
     private EditText etEmail, etPassword;
     private Button btnLogin, btnRegister;
 
@@ -57,18 +57,20 @@ public class ProfileFragment extends Fragment {
         tvProfileSub = view.findViewById(R.id.tvProfileSub);
         tvWatchlistBadge = view.findViewById(R.id.tvWatchlistBadge);
         btnWatchlist = view.findViewById(R.id.btnWatchlist);
+        rowChangePassword = view.findViewById(R.id.rowChangePassword);
         btnLogout = view.findViewById(R.id.btnLogout);
 
-        rowAlerts = view.findViewById(R.id.rowAlerts);
-        rowLanguage = view.findViewById(R.id.rowLanguage);
-        rowCurrency = view.findViewById(R.id.rowCurrency);
         rowShare = view.findViewById(R.id.rowShare);
         rowAbout = view.findViewById(R.id.rowAbout);
 
         etEmail = view.findViewById(R.id.etEmail);
         etPassword = view.findViewById(R.id.etPassword);
+        btnToggleLoginPassword = view.findViewById(R.id.btnToggleLoginPassword);
+        btnForgotPassword = view.findViewById(R.id.btnForgotPassword);
         btnLogin = view.findViewById(R.id.btnLogin);
         btnRegister = view.findViewById(R.id.btnRegister);
+
+        AuthPasswordDialogs.setupPasswordToggle(etPassword, btnToggleLoginPassword);
 
         sharedViewModel = new ViewModelProvider(requireActivity()).get(SharedViewModel.class);
         authSessionManager = sharedViewModel.getAuthSessionManager();
@@ -127,6 +129,7 @@ public class ProfileFragment extends Fragment {
             tvProfileEmail.setTextSize(18f);
             tvProfileSub.setVisibility(View.VISIBLE);
             ivHeaderChevron.setVisibility(View.GONE);
+            rowChangePassword.setVisibility(View.VISIBLE);
             btnLogout.setVisibility(View.VISIBLE);
             layoutLoginForm.setVisibility(View.GONE);
             layoutProfileMain.setVisibility(View.VISIBLE);
@@ -135,6 +138,7 @@ public class ProfileFragment extends Fragment {
             tvProfileEmail.setTextSize(20f);
             tvProfileSub.setVisibility(View.GONE);
             ivHeaderChevron.setVisibility(View.VISIBLE);
+            rowChangePassword.setVisibility(View.GONE);
             btnLogout.setVisibility(View.GONE);
         }
         updateWatchlistBadge();
@@ -157,6 +161,16 @@ public class ProfileFragment extends Fragment {
 
         btnLogin.setOnClickListener(v -> performLogin());
 
+        btnForgotPassword.setOnClickListener(v -> AuthPasswordDialogs.showForgotPasswordDialog(
+                requireContext(),
+                etEmail.getText().toString().trim(),
+                resetEmail -> {
+                    etEmail.setText(resetEmail);
+                    etPassword.setText("");
+                    etPassword.requestFocus();
+                }
+        ));
+
         btnLogout.setOnClickListener(v -> {
             sharedViewModel.clearWatchlistOnLogout();
             checkLoginState();
@@ -173,17 +187,11 @@ public class ProfileFragment extends Fragment {
             }
         });
 
-        rowAlerts.setOnClickListener(v ->
-                Toast.makeText(getContext(), "Cảnh báo giá sẽ sớm cập nhật", Toast.LENGTH_SHORT).show()
-        );
-
-        rowLanguage.setOnClickListener(v ->
-                Toast.makeText(getContext(), "Ngôn ngữ hiện tại: Tiếng Việt", Toast.LENGTH_SHORT).show()
-        );
-
-        rowCurrency.setOnClickListener(v ->
-                Toast.makeText(getContext(), "Đơn vị mặc định: USD", Toast.LENGTH_SHORT).show()
-        );
+        rowChangePassword.setOnClickListener(v -> {
+            if (isLoggedIn) {
+                AuthPasswordDialogs.showChangePasswordDialog(requireContext(), authSessionManager);
+            }
+        });
 
         rowShare.setOnClickListener(v -> {
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
@@ -195,7 +203,7 @@ public class ProfileFragment extends Fragment {
 
         rowAbout.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
                 .setTitle("CryptoTracker")
-                .setMessage("Phiên bản 1.0\nĐồ án môn Phát triển ứng dụng trên thiết bị di động (NT118 - UIT).\nTheo dõi giá và phân tích thị trường tiền mã hóa thời gian thực.")
+                .setMessage("Phiên bản 1.0\nĐồ án môn Phát triển ứng dụng trên thiết bị di động (NT118 - UIT).\nTheo dõi giá thời gian thực, phân tích phái sinh đa sàn, quản lý Watchlist và Danh mục đầu tư đồng bộ đám mây.")
                 .setPositiveButton("Đóng", null)
                 .show());
     }

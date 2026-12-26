@@ -3,13 +3,14 @@ package com.example.cryptotracker;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ProgressBar;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -39,9 +40,10 @@ public class HomeFragment extends Fragment {
     private FrameLayout homeTabContainer;
 
     private TextView tvFearGreedValue, tvFearGreedText;
-    private TextView tvGlobalMarketCap, tvGlobalVolume, tvAltcoinIndex;
+    private TextView tvGlobalMarketCap, tvGlobalCapChange, tvGlobalVolume;
+    private TextView tvBtcDominanceHeadline, tvDomBtcPct, tvDomEthPct, tvDomAltPct;
+    private View barDomBtc, barDomEth, barDomAlt;
     private FearGreedGaugeView gaugeFearGreed;
-    private ProgressBar pbAltcoinSeason;
     private RecyclerView rvGainers, rvLosers;
     private TrendingAdapter gainersAdapter, losersAdapter;
 
@@ -65,10 +67,24 @@ public class HomeFragment extends Fragment {
         rvLosers = view.findViewById(R.id.rvLosers);
 
         tvGlobalMarketCap = view.findViewById(R.id.tvGlobalMarketCap);
+        tvGlobalCapChange = view.findViewById(R.id.tvGlobalCapChange);
         tvGlobalVolume = view.findViewById(R.id.tvGlobalVolume);
-        tvAltcoinIndex = view.findViewById(R.id.tvAltcoinIndex);
+        tvBtcDominanceHeadline = view.findViewById(R.id.tvBtcDominanceHeadline);
+        tvDomBtcPct = view.findViewById(R.id.tvDomBtcPct);
+        tvDomEthPct = view.findViewById(R.id.tvDomEthPct);
+        tvDomAltPct = view.findViewById(R.id.tvDomAltPct);
+        barDomBtc = view.findViewById(R.id.barDomBtc);
+        barDomEth = view.findViewById(R.id.barDomEth);
+        barDomAlt = view.findViewById(R.id.barDomAlt);
         gaugeFearGreed = view.findViewById(R.id.gaugeFearGreed);
-        pbAltcoinSeason = view.findViewById(R.id.pbAltcoinSeason);
+
+        View dotDomEth = view.findViewById(R.id.dotDomEth);
+        if (dotDomEth != null) {
+            GradientDrawable goldDot = new GradientDrawable();
+            goldDot.setShape(GradientDrawable.OVAL);
+            goldDot.setColor(Color.parseColor("#D4A017"));
+            dotDomEth.setBackground(goldDot);
+        }
 
         restoreOverviewCache();
         setupTabs();
@@ -77,7 +93,6 @@ public class HomeFragment extends Fragment {
         fetchMarketData();
         fetchFearAndGreedIndex();
         fetchGlobalMarketData();
-        setupAltcoinSeasonMock();
 
         return view;
     }
@@ -87,16 +102,23 @@ public class HomeFragment extends Fragment {
         String cachedVol = homeCachePrefs.getString("global_vol", null);
         int cachedFg = homeCachePrefs.getInt("fg_score", -1);
         String cachedFgText = homeCachePrefs.getString("fg_text", null);
+        float cachedCapChg = homeCachePrefs.getFloat("global_cap_chg", Float.NaN);
+        float cachedDomBtc = homeCachePrefs.getFloat("dom_btc", -1f);
+        float cachedDomEth = homeCachePrefs.getFloat("dom_eth", -1f);
 
         if (cachedCap != null) tvGlobalMarketCap.setText(cachedCap);
         if (cachedVol != null) tvGlobalVolume.setText(cachedVol);
-        if (cachedFg >= 0 && cachedFgText != null) {
+        if (!Float.isNaN(cachedCapChg)) applyGlobalCapChangeUi(cachedCapChg);
+        if (cachedFg >= 0) {
             applyFearGreedUi(cachedFg, cachedFgText);
+        }
+        if (cachedDomBtc >= 0f && cachedDomEth >= 0f) {
+            applyMarketDominanceUi(cachedDomBtc, cachedDomEth);
         }
     }
 
     private void setupTabs() {
-        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Chỉ báo"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Tổng quan"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Hợp đồng mở"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Sổ lệnh"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Long/Short"));
@@ -235,9 +257,9 @@ public class HomeFragment extends Fragment {
         });
     }
 
-    private void applyFearGreedUi(int score, String classification) {
+    private void applyFearGreedUi(int score, String rawClassification) {
         tvFearGreedValue.setText(String.valueOf(score));
-        tvFearGreedText.setText(classification);
+        tvFearGreedText.setText(localizeFearGreedLabel(score, rawClassification));
         if (gaugeFearGreed != null) {
             gaugeFearGreed.setScore(score);
         }
@@ -246,6 +268,22 @@ public class HomeFragment extends Fragment {
         else if (score <= 55) tvFearGreedText.setTextColor(Color.parseColor("#7E8696"));
         else if (score <= 75) tvFearGreedText.setTextColor(Color.parseColor("#4ADE80"));
         else tvFearGreedText.setTextColor(Color.parseColor("#26B070"));
+    }
+
+    private String localizeFearGreedLabel(int score, String raw) {
+        if (raw != null) {
+            String normalized = raw.trim().toLowerCase(Locale.US);
+            if (normalized.contains("extreme fear")) return "Cực kỳ sợ hãi";
+            if (normalized.equals("fear")) return "Sợ hãi";
+            if (normalized.contains("neutral")) return "Trung lập";
+            if (normalized.contains("extreme greed")) return "Cực kỳ tham lam";
+            if (normalized.equals("greed")) return "Tham lam";
+        }
+        if (score <= 25) return "Cực kỳ sợ hãi";
+        if (score <= 45) return "Sợ hãi";
+        if (score <= 55) return "Trung lập";
+        if (score <= 75) return "Tham lam";
+        return "Cực kỳ tham lam";
     }
 
     private void fetchGlobalMarketData() {
@@ -267,19 +305,37 @@ public class HomeFragment extends Fragment {
 
                         double totalMarketCap = dataObj.getJSONObject("total_market_cap").getDouble("usd");
                         double totalVolume = dataObj.getJSONObject("total_volume").getDouble("usd");
+                        double capChange24h = dataObj.optDouble("market_cap_change_percentage_24h_usd", Double.NaN);
+                        JSONObject domObj = dataObj.optJSONObject("market_cap_percentage");
+                        double btcDom = domObj != null ? domObj.optDouble("btc", -1.0) : -1.0;
+                        double ethDom = domObj != null ? domObj.optDouble("eth", -1.0) : -1.0;
+
                         String capStr = formatVolume(totalMarketCap);
                         String volStr = formatVolume(totalVolume);
 
-                        homeCachePrefs.edit()
+                        SharedPreferences.Editor editor = homeCachePrefs.edit()
                                 .putString("global_cap", capStr)
-                                .putString("global_vol", volStr)
-                                .apply();
+                                .putString("global_vol", volStr);
+                        if (!Double.isNaN(capChange24h)) {
+                            editor.putFloat("global_cap_chg", (float) capChange24h);
+                        }
+                        if (btcDom >= 0 && ethDom >= 0) {
+                            editor.putFloat("dom_btc", (float) btcDom);
+                            editor.putFloat("dom_eth", (float) ethDom);
+                        }
+                        editor.apply();
 
                         if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
                                 if (isAdded()) {
                                     tvGlobalMarketCap.setText(capStr);
                                     tvGlobalVolume.setText(volStr);
+                                    if (!Double.isNaN(capChange24h)) {
+                                        applyGlobalCapChangeUi(capChange24h);
+                                    }
+                                    if (btcDom >= 0 && ethDom >= 0) {
+                                        applyMarketDominanceUi(btcDom, ethDom);
+                                    }
                                 }
                             });
                         }
@@ -291,10 +347,40 @@ public class HomeFragment extends Fragment {
         });
     }
 
-    private void setupAltcoinSeasonMock() {
-        int mockScore = 39;
-        tvAltcoinIndex.setText(mockScore + " / 100");
-        pbAltcoinSeason.setProgress(mockScore);
+    private void applyGlobalCapChangeUi(double change24hPct) {
+        if (tvGlobalCapChange == null) return;
+        tvGlobalCapChange.setText(String.format(Locale.US, "%s%.2f%%", change24hPct >= 0 ? "+" : "", change24hPct));
+        tvGlobalCapChange.setTextColor(Color.parseColor(change24hPct >= 0 ? "#26B070" : "#E23C59"));
+    }
+
+    private void applyMarketDominanceUi(double btcDom, double ethDom) {
+        double safeBtc = Math.max(0.0, Math.min(100.0, btcDom));
+        double safeEth = Math.max(0.0, Math.min(100.0 - safeBtc, ethDom));
+        double safeAlt = Math.max(0.0, 100.0 - safeBtc - safeEth);
+
+        if (tvBtcDominanceHeadline != null) {
+            tvBtcDominanceHeadline.setText(String.format(Locale.US, "BTC.D %.1f%%", safeBtc));
+        }
+        if (tvDomBtcPct != null) {
+            tvDomBtcPct.setText(String.format(Locale.US, "BTC %.1f%%", safeBtc));
+        }
+        if (tvDomEthPct != null) {
+            tvDomEthPct.setText(String.format(Locale.US, "ETH %.1f%%", safeEth));
+        }
+        if (tvDomAltPct != null) {
+            tvDomAltPct.setText(String.format(Locale.US, "Altcoin %.1f%%", safeAlt));
+        }
+
+        setSegmentWeight(barDomBtc, (float) Math.max(1.0, safeBtc));
+        setSegmentWeight(barDomEth, (float) Math.max(1.0, safeEth));
+        setSegmentWeight(barDomAlt, (float) Math.max(1.0, safeAlt));
+    }
+
+    private void setSegmentWeight(View segment, float weight) {
+        if (segment == null) return;
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) segment.getLayoutParams();
+        lp.weight = weight;
+        segment.setLayoutParams(lp);
     }
 
     private String formatVolume(double volume) {
