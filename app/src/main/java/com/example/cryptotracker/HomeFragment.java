@@ -49,6 +49,7 @@ public class HomeFragment extends Fragment {
 
     private SharedPreferences homeCachePrefs;
     private int currentTabPos = 0;
+    private Call fgCall, globalCall;
 
     @Nullable
     @Override
@@ -220,17 +221,22 @@ public class HomeFragment extends Fragment {
     }
 
     private void fetchFearAndGreedIndex() {
+        if (fgCall != null) fgCall.cancel();
         OkHttpClient client = RetrofitClient.getSharedHttpClient();
         Request request = new Request.Builder().url("https://api.alternative.me/fng/").build();
 
-        client.newCall(request).enqueue(new Callback() {
+        fgCall = client.newCall(request);
+        fgCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                Log.e("HomeFragment", "Lỗi tải F&G: " + e.getMessage());
+                if (!call.isCanceled()) {
+                    Log.e("HomeFragment", "Lỗi tải F&G: " + e.getMessage());
+                }
             }
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                if (call.isCanceled()) return;
                 if (response.isSuccessful() && response.body() != null) {
                     try {
                         JSONObject jsonObject = new JSONObject(response.body().string());
@@ -287,17 +293,22 @@ public class HomeFragment extends Fragment {
     }
 
     private void fetchGlobalMarketData() {
+        if (globalCall != null) globalCall.cancel();
         OkHttpClient client = RetrofitClient.getCoinGeckoHttpClient();
         Request request = new Request.Builder().url("https://api.coingecko.com/api/v3/global").build();
 
-        client.newCall(request).enqueue(new Callback() {
+        globalCall = client.newCall(request);
+        globalCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                Log.e("HomeFragment", "Lỗi tải Global Data: " + e.getMessage());
+                if (!call.isCanceled()) {
+                    Log.e("HomeFragment", "Lỗi tải Global Data: " + e.getMessage());
+                }
             }
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                if (call.isCanceled()) return;
                 if (response.isSuccessful() && response.body() != null) {
                     try {
                         JSONObject jsonObject = new JSONObject(response.body().string());
@@ -392,6 +403,19 @@ public class HomeFragment extends Fragment {
             return String.format(Locale.US, "$%.2fM", volume / 1_000_000.0);
         } else {
             return String.format(Locale.US, "$%,.0f", volume);
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (fgCall != null) {
+            fgCall.cancel();
+            fgCall = null;
+        }
+        if (globalCall != null) {
+            globalCall.cancel();
+            globalCall = null;
         }
     }
 }

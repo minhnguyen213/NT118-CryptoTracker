@@ -144,6 +144,7 @@ public final class AuthPasswordDialogs {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException e) {
                         mainHandler.post(() -> {
+                            if (!dialog.isShowing()) return;
                             btnSubmit.setEnabled(true);
                             btnSubmit.setText("Cập nhật mật khẩu");
                             Toast.makeText(context, "Lỗi kết nối mạng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -155,6 +156,7 @@ public final class AuthPasswordDialogs {
                         String bodyStr = response.body() != null ? response.body().string() : "";
                         if (!response.isSuccessful()) {
                             mainHandler.post(() -> {
+                                if (!dialog.isShowing()) return;
                                 btnSubmit.setEnabled(true);
                                 btnSubmit.setText("Cập nhật mật khẩu");
                                 Toast.makeText(context, "Mật khẩu hiện tại không đúng", Toast.LENGTH_SHORT).show();
@@ -184,6 +186,7 @@ public final class AuthPasswordDialogs {
                                 @Override
                                 public void onFailure(@NonNull Call c, @NonNull IOException e) {
                                     mainHandler.post(() -> {
+                                        if (!dialog.isShowing()) return;
                                         btnSubmit.setEnabled(true);
                                         btnSubmit.setText("Cập nhật mật khẩu");
                                         Toast.makeText(context, "Lỗi kết nối khi đổi mật khẩu", Toast.LENGTH_SHORT).show();
@@ -196,12 +199,14 @@ public final class AuthPasswordDialogs {
                                     if (updateRes.isSuccessful()) {
                                         sessionManager.saveSession(freshAccess, freshRefresh, userEmail, userId);
                                         mainHandler.post(() -> {
+                                            if (!dialog.isShowing()) return;
                                             Toast.makeText(context, "Đổi mật khẩu thành công!", Toast.LENGTH_SHORT).show();
                                             dialog.dismiss();
                                         });
                                     } else {
                                         String err = parseAuthError(updateBodyStr, "Không thể đổi mật khẩu (HTTP " + updateRes.code() + ")");
                                         mainHandler.post(() -> {
+                                            if (!dialog.isShowing()) return;
                                             btnSubmit.setEnabled(true);
                                             btnSubmit.setText("Cập nhật mật khẩu");
                                             Toast.makeText(context, err, Toast.LENGTH_SHORT).show();
@@ -211,6 +216,7 @@ public final class AuthPasswordDialogs {
                             });
                         } catch (Exception e) {
                             mainHandler.post(() -> {
+                                if (!dialog.isShowing()) return;
                                 btnSubmit.setEnabled(true);
                                 btnSubmit.setText("Cập nhật mật khẩu");
                                 Toast.makeText(context, "Lỗi xử lý dữ liệu máy chủ", Toast.LENGTH_SHORT).show();
@@ -320,6 +326,7 @@ public final class AuthPasswordDialogs {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException e) {
                         mainHandler.post(() -> {
+                            if (!dialog.isShowing()) return;
                             btnSendOtp.setEnabled(true);
                             btnSendOtp.setText("Gửi mã xác nhận");
                             Toast.makeText(context, "Lỗi kết nối mạng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -331,13 +338,14 @@ public final class AuthPasswordDialogs {
                         String bodyStr = response.body() != null ? response.body().string() : "";
                         int code = response.code();
                         mainHandler.post(() -> {
+                            if (!dialog.isShowing()) return;
                             btnSendOtp.setEnabled(true);
                             btnSendOtp.setText("Gửi mã xác nhận");
                             if (response.isSuccessful()) {
                                 Toast.makeText(context, "Đã gửi mã xác nhận! Vui lòng kiểm tra hộp thư.", Toast.LENGTH_LONG).show();
                                 showStep2.run();
                             } else if (code == 429) {
-                                Toast.makeText(context, "Đã vượt giới hạn gửi email của Supabase (tối đa 2 lần/giờ), vui lòng thử lại sau.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(context, "Đã vượt giới hạn gửi email của Supabase, vui lòng thử lại sau.", Toast.LENGTH_LONG).show();
                             } else {
                                 Toast.makeText(context, parseAuthError(bodyStr, "Không thể gửi mã xác nhận (HTTP " + code + ")"), Toast.LENGTH_LONG).show();
                             }
@@ -391,6 +399,7 @@ public final class AuthPasswordDialogs {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException e) {
                         mainHandler.post(() -> {
+                            if (!dialog.isShowing()) return;
                             btnConfirmReset.setEnabled(true);
                             btnConfirmReset.setText("Đặt lại mật khẩu");
                             Toast.makeText(context, "Lỗi kết nối mạng", Toast.LENGTH_SHORT).show();
@@ -403,6 +412,7 @@ public final class AuthPasswordDialogs {
                         if (!verifyRes.isSuccessful()) {
                             String err = parseAuthError(verifyStr, "Mã xác nhận không đúng hoặc đã hết hạn");
                             mainHandler.post(() -> {
+                                if (!dialog.isShowing()) return;
                                 btnConfirmReset.setEnabled(true);
                                 btnConfirmReset.setText("Đặt lại mật khẩu");
                                 Toast.makeText(context, err, Toast.LENGTH_LONG).show();
@@ -415,6 +425,7 @@ public final class AuthPasswordDialogs {
                             String recoveryToken = resObj.optString("access_token", "");
                             if (recoveryToken.isEmpty()) {
                                 mainHandler.post(() -> {
+                                    if (!dialog.isShowing()) return;
                                     btnConfirmReset.setEnabled(true);
                                     btnConfirmReset.setText("Đặt lại mật khẩu");
                                     Toast.makeText(context, "Không lấy được phiên khôi phục từ máy chủ", Toast.LENGTH_SHORT).show();
@@ -436,6 +447,7 @@ public final class AuthPasswordDialogs {
                                 @Override
                                 public void onFailure(@NonNull Call c, @NonNull IOException e) {
                                     mainHandler.post(() -> {
+                                        if (!dialog.isShowing()) return;
                                         btnConfirmReset.setEnabled(true);
                                         btnConfirmReset.setText("Đặt lại mật khẩu");
                                         Toast.makeText(context, "Lỗi mạng khi lưu mật khẩu mới", Toast.LENGTH_SHORT).show();
@@ -447,6 +459,7 @@ public final class AuthPasswordDialogs {
                                     String updateStr = updateRes.body() != null ? updateRes.body().string() : "";
                                     if (updateRes.isSuccessful()) {
                                         mainHandler.post(() -> {
+                                            if (!dialog.isShowing()) return;
                                             Toast.makeText(context, "Đặt lại mật khẩu thành công! Hãy đăng nhập bằng mật khẩu mới.", Toast.LENGTH_LONG).show();
                                             if (listener != null) {
                                                 listener.onPasswordResetSuccess(recoveryEmail[0]);
@@ -456,6 +469,7 @@ public final class AuthPasswordDialogs {
                                     } else {
                                         String err = parseAuthError(updateStr, "Không thể đặt lại mật khẩu (HTTP " + updateRes.code() + ")");
                                         mainHandler.post(() -> {
+                                            if (!dialog.isShowing()) return;
                                             btnConfirmReset.setEnabled(true);
                                             btnConfirmReset.setText("Đặt lại mật khẩu");
                                             Toast.makeText(context, err, Toast.LENGTH_LONG).show();
@@ -465,6 +479,7 @@ public final class AuthPasswordDialogs {
                             });
                         } catch (Exception e) {
                             mainHandler.post(() -> {
+                                if (!dialog.isShowing()) return;
                                 btnConfirmReset.setEnabled(true);
                                 btnConfirmReset.setText("Đặt lại mật khẩu");
                                 Toast.makeText(context, "Lỗi xử lý phản hồi máy chủ", Toast.LENGTH_SHORT).show();

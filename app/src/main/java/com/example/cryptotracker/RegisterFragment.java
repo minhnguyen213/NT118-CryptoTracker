@@ -27,6 +27,7 @@ public class RegisterFragment extends Fragment {
 
     private EditText etRegEmail, etRegPassword, etRegConfirmPassword;
     private Button btnDoRegister;
+    private Call activeRegisterCall;
 
     @Nullable
     @Override
@@ -86,15 +87,20 @@ public class RegisterFragment extends Fragment {
                     .post(body)
                     .build();
 
-            client.newCall(request).enqueue(new Callback() {
+            if (activeRegisterCall != null) activeRegisterCall.cancel();
+            activeRegisterCall = client.newCall(request);
+            activeRegisterCall.enqueue(new Callback() {
                 @Override
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                    resetUI("Lỗi kết nối mạng: " + e.getMessage());
+                    if (!call.isCanceled()) {
+                        resetUI("Lỗi kết nối mạng: " + e.getMessage());
+                    }
                 }
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    String responseData = response.body().string();
+                    if (call.isCanceled()) return;
+                    String responseData = response.body() != null ? response.body().string() : "";
                     if (response.isSuccessful()) {
                         if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
@@ -123,14 +129,24 @@ public class RegisterFragment extends Fragment {
     }
 
     private void resetUI(String errorMsg) {
-        if (getActivity() != null) {
+        if (getActivity() != null && isAdded()) {
             getActivity().runOnUiThread(() -> {
+                if (!isAdded()) return;
                 btnDoRegister.setEnabled(true);
                 btnDoRegister.setText("Đăng ký ngay");
                 if (errorMsg != null) {
                     Toast.makeText(getContext(), errorMsg, Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (activeRegisterCall != null) {
+            activeRegisterCall.cancel();
+            activeRegisterCall = null;
         }
     }
 }

@@ -41,6 +41,7 @@ public class ProfileFragment extends Fragment {
     private SharedViewModel sharedViewModel;
     private AuthSessionManager authSessionManager;
     private boolean isLoggedIn = false;
+    private Call activeLoginCall;
 
     @Nullable
     @Override
@@ -236,14 +237,19 @@ public class ProfileFragment extends Fragment {
                     .post(body)
                     .build();
 
-            client.newCall(request).enqueue(new Callback() {
+            if (activeLoginCall != null) activeLoginCall.cancel();
+            activeLoginCall = client.newCall(request);
+            activeLoginCall.enqueue(new Callback() {
                 @Override
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                    resetButtons("Lỗi mạng: " + e.getMessage());
+                    if (!call.isCanceled()) {
+                        resetButtons("Lỗi mạng: " + e.getMessage());
+                    }
                 }
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                    if (call.isCanceled()) return;
                     String responseData = response.body() != null ? response.body().string() : "";
 
                     if (response.isSuccessful()) {
@@ -289,8 +295,9 @@ public class ProfileFragment extends Fragment {
     }
 
     private void resetButtons(String errorMessage) {
-        if (getActivity() != null) {
+        if (getActivity() != null && isAdded()) {
             getActivity().runOnUiThread(() -> {
+                if (!isAdded()) return;
                 btnLogin.setEnabled(true);
                 btnRegister.setEnabled(true);
                 btnLogin.setText("Đăng nhập");
@@ -298,6 +305,15 @@ public class ProfileFragment extends Fragment {
                     Toast.makeText(getContext(), errorMessage, Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (activeLoginCall != null) {
+            activeLoginCall.cancel();
+            activeLoginCall = null;
         }
     }
 }

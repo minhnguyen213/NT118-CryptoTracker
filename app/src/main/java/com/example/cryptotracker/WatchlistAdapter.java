@@ -46,7 +46,10 @@ public class WatchlistAdapter extends RecyclerView.Adapter<WatchlistAdapter.Watc
         for (int i = 0; i < coinList.size(); i++) {
             String sym = coinList.get(i).getSymbol();
             if (sym != null && !sym.isEmpty()) {
-                symbolToIndexMap.put(sym.toUpperCase(Locale.US) + "USDT", i);
+                String pair = sym.toUpperCase(Locale.US) + "USDT";
+                if (!symbolToIndexMap.containsKey(pair)) {
+                    symbolToIndexMap.put(pair, i);
+                }
             }
         }
     }

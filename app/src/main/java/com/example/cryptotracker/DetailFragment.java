@@ -165,6 +165,8 @@ public class DetailFragment extends Fragment {
     private List<OhlcBar> currentBars = new ArrayList<>();
     private Call activeChartCall;
     private Call activeHistoryCall;
+    private Call activePollCall;
+    private Call activeTradingViewCall;
     private WebSocket activeWebSocket;
     private boolean isPollingActive = false;
     private final Runnable coinGeckoPollRunnable = new Runnable() {
@@ -1062,8 +1064,12 @@ public class DetailFragment extends Fragment {
 
     // ---------- 5. CoinGecko OHLC (Final Fallback) ----------
 
+    private boolean hasValidCoinGeckoId() {
+        return coinId != null && !coinId.isEmpty() && !coinId.startsWith("sym:");
+    }
+
     private void fetchCoinGeckoOhlc(String days) {
-        if (coinId == null || coinId.isEmpty()) {
+        if (!hasValidCoinGeckoId()) {
             runOnUi(() -> {
                 progressChart.setVisibility(View.GONE);
                 tvChartMetrics.setText("Không có dữ liệu biểu đồ cho token này");
@@ -1391,6 +1397,10 @@ public class DetailFragment extends Fragment {
             activeWebSocket.cancel();
             activeWebSocket = null;
         }
+        if (activePollCall != null) {
+            activePollCall.cancel();
+            activePollCall = null;
+        }
         isPollingActive = false;
         mainHandler.removeCallbacks(coinGeckoPollRunnable);
     }
@@ -1514,23 +1524,25 @@ public class DetailFragment extends Fragment {
     }
 
     private void startCoinGeckoPolling() {
-        if (coinId == null || coinId.isEmpty()) return;
+        if (!hasValidCoinGeckoId()) return;
         isPollingActive = true;
         mainHandler.removeCallbacks(coinGeckoPollRunnable);
         mainHandler.postDelayed(coinGeckoPollRunnable, COINGECKO_POLL_MS);
     }
 
     private void pollCoinGeckoPrice() {
-        if (coinId == null || coinId.isEmpty()) return;
+        if (!hasValidCoinGeckoId()) return;
+        if (activePollCall != null) activePollCall.cancel();
         String url = ApiConfig.COINGECKO_BASE_URL + "simple/price?ids=" + coinId
                 + "&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true";
-        RetrofitClient.getCoinGeckoHttpClient().newCall(new Request.Builder().url(url).build()).enqueue(new Callback() {
+        activePollCall = RetrofitClient.getCoinGeckoHttpClient().newCall(new Request.Builder().url(url).build());
+        activePollCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {}
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                if (!response.isSuccessful() || response.body() == null) return;
+                if (call.isCanceled() || !response.isSuccessful() || response.body() == null) return;
                 try {
                     JSONObject root = new JSONObject(response.body().string());
                     JSONObject coinObj = root.optJSONObject(coinId);
@@ -1588,14 +1600,16 @@ public class DetailFragment extends Fragment {
         progressTradingView.setVisibility(View.VISIBLE);
         tvTradingViewSource.setText("TradingView · Đang dò sàn giao dịch phù hợp...");
 
-        if (coinId == null || coinId.isEmpty()) {
+        if (!hasValidCoinGeckoId()) {
             resolvedTradingViewSymbol = "CRYPTO:" + coinSymbol + "USD";
             loadTradingViewHtml(resolvedTradingViewSymbol);
             return;
         }
 
+        if (activeTradingViewCall != null) activeTradingViewCall.cancel();
         String url = ApiConfig.COINGECKO_BASE_URL + "coins/" + coinId + "/tickers";
-        RetrofitClient.getCoinGeckoHttpClient().newCall(new Request.Builder().url(url).build()).enqueue(new Callback() {
+        activeTradingViewCall = RetrofitClient.getCoinGeckoHttpClient().newCall(new Request.Builder().url(url).build());
+        activeTradingViewCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
                 runOnUi(() -> {
@@ -1817,6 +1831,10 @@ public class DetailFragment extends Fragment {
         mainHandler.removeCallbacksAndMessages(null);
         cancelChartRequests();
         stopRealtimeFeed();
+        if (activeTradingViewCall != null) {
+            activeTradingViewCall.cancel();
+            activeTradingViewCall = null;
+        }
         if (combinedCandleChart != null) {
             combinedCandleChart.clear();
         }

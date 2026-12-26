@@ -58,7 +58,10 @@ public class PortfolioAdapter extends RecyclerView.Adapter<PortfolioAdapter.Hold
         for (int i = 0; i < assets.size(); i++) {
             String sym = assets.get(i).getCoinSymbol();
             if (!sym.isEmpty()) {
-                symbolToIndexMap.put(sym.toUpperCase(Locale.US) + "USDT", i);
+                String pair = sym.toUpperCase(Locale.US) + "USDT";
+                if (!symbolToIndexMap.containsKey(pair)) {
+                    symbolToIndexMap.put(pair, i);
+                }
             }
         }
     }

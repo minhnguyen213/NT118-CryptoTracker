@@ -43,8 +43,13 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
         symbolToIndexMap.clear();
         if (coinList == null) return;
         for (int i = 0; i < coinList.size(); i++) {
-            String binanceSymbol = coinList.get(i).getSymbol().toUpperCase() + "USDT";
-            symbolToIndexMap.put(binanceSymbol, i);
+            String sym = coinList.get(i).getSymbol();
+            if (sym == null || sym.isEmpty()) continue;
+            String binanceSymbol = sym.toUpperCase() + "USDT";
+            // Ưu tiên coin vốn hóa lớn hơn đứng đầu danh sách nếu có token nhỏ trùng mã
+            if (!symbolToIndexMap.containsKey(binanceSymbol)) {
+                symbolToIndexMap.put(binanceSymbol, i);
+            }
         }
     }
 

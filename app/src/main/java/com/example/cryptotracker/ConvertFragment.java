@@ -22,8 +22,11 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.OkHttpClient;
@@ -42,6 +45,7 @@ public class ConvertFragment extends Fragment {
     private List<String> currencyList = new ArrayList<>();
     private ArrayAdapter<String> spinnerAdapter;
     private boolean isDataLoaded = false;
+    private Call fiatRatesCall;
 
     private final String[] targetFiats = {"EUR", "GBP", "JPY", "AUD", "SGD", "CAD"};
 
@@ -107,10 +111,17 @@ public class ConvertFragment extends Fragment {
         SharedViewModel viewModel = new androidx.lifecycle.ViewModelProvider(requireActivity()).get(SharedViewModel.class);
         viewModel.getCoinList().observe(getViewLifecycleOwner(), allCoins -> {
             if (allCoins != null) {
+                // Chỉ lấy giá của đồng coin vốn hóa cao nhất nếu có token nhỏ trùng symbol ở các trang sau
+                Set<String> seenCrypto = new HashSet<>();
                 for (CryptoCoin coin : allCoins) {
-                    String symbol = coin.getSymbol().toUpperCase();
-                    ratesMap.put(symbol, coin.getCurrentPrice());
-                    if (!currencyList.contains(symbol)) currencyList.add(symbol);
+                    if (coin.getSymbol() == null) continue;
+                    String symbol = coin.getSymbol().toUpperCase(Locale.US);
+                    if (seenCrypto.add(symbol)) {
+                        if (coin.getCurrentPrice() > 0) {
+                            ratesMap.put(symbol, coin.getCurrentPrice());
+                        }
+                        if (!currencyList.contains(symbol)) currencyList.add(symbol);
+                    }
                 }
                 updateUIOnDataLoaded();
             }
@@ -118,30 +129,39 @@ public class ConvertFragment extends Fragment {
 
         OkHttpClient client = RetrofitClient.getSharedHttpClient();
         Request request = new Request.Builder().url("https://api.exchangerate-api.com/v4/latest/USD").build();
-        client.newCall(request).enqueue(new Callback() {
+        fiatRatesCall = client.newCall(request);
+        fiatRatesCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                Log.e("Convert", "Lỗi tải Ngoại tệ: " + e.getMessage());
+                if (!call.isCanceled()) {
+                    Log.e("Convert", "Lỗi tải Ngoại tệ: " + e.getMessage());
+                }
             }
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                if (call.isCanceled()) return;
                 if (response.isSuccessful() && response.body() != null) {
                     try {
                         JSONObject obj = new JSONObject(response.body().string());
                         JSONObject ratesObj = obj.getJSONObject("rates");
 
                         double vndRate = ratesObj.getDouble("VND");
-                        ratesMap.put("VND", 1.0 / vndRate);
+                        if (vndRate <= 0) return;
 
+                        Map<String, Double> parsedFiats = new HashMap<>();
+                        parsedFiats.put("VND", 1.0 / vndRate);
                         for (String fiat : targetFiats) {
                             if (ratesObj.has(fiat)) {
-                                ratesMap.put(fiat, 1.0 / ratesObj.getDouble(fiat));
+                                double r = ratesObj.getDouble(fiat);
+                                if (r > 0) parsedFiats.put(fiat, 1.0 / r);
                             }
                         }
 
-                        if (getActivity() != null) {
+                        if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
+                                if (!isAdded() || getContext() == null) return;
+                                ratesMap.putAll(parsedFiats);
                                 if (!currencyList.contains("USD")) currencyList.add(0, "USD");
                                 if (!currencyList.contains("VND")) currencyList.add(1, "VND");
 
@@ -185,19 +205,25 @@ public class ConvertFragment extends Fragment {
         }
 
         try {
-            double amount = Double.parseDouble(amountStr);
-            double priceFromInUsd = ratesMap.get(fromSymbol);
-            double priceToInUsd = ratesMap.get(toSymbol);
+            double amount = Double.parseDouble(amountStr.trim().replace(",", "."));
+            Double priceFromObj = ratesMap.get(fromSymbol);
+            Double priceToObj = ratesMap.get(toSymbol);
+            if (priceFromObj == null || priceToObj == null || priceToObj <= 0) {
+                tvAmountTo.setText("0.00");
+                return;
+            }
+            double priceFromInUsd = priceFromObj;
+            double priceToInUsd = priceToObj;
 
             double result = (amount * priceFromInUsd) / priceToInUsd;
-            if (result < 0.01) {
-                tvAmountTo.setText(String.format("%.6f", result));
+            if (result < 0.01 && result > 0) {
+                tvAmountTo.setText(String.format(Locale.US, "%.6f", result));
             } else {
-                tvAmountTo.setText(String.format("%,.2f", result));
+                tvAmountTo.setText(String.format(Locale.US, "%,.2f", result));
             }
 
             double rate1To1 = priceFromInUsd / priceToInUsd;
-            tvExchangeRate.setText(String.format("Tỷ giá: 1 %s ≈ %,.4f %s", fromSymbol, rate1To1, toSymbol));
+            tvExchangeRate.setText(String.format(Locale.US, "Tỷ giá: 1 %s ≈ %,.4f %s", fromSymbol, rate1To1, toSymbol));
         } catch (NumberFormatException e) {
             tvAmountTo.setText("0.00");
         }
@@ -269,6 +295,15 @@ public class ConvertFragment extends Fragment {
             case "SGD": return "Đô la Singapore";
             case "CAD": return "Đô la Canada";
             default: return "Ngoại tệ";
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (fiatRatesCall != null) {
+            fiatRatesCall.cancel();
+            fiatRatesCall = null;
         }
     }
 }
