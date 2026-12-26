@@ -25,4 +25,14 @@
         android:name="com.example.cryptotracker.WatchlistFragment"
         android:label="Watchlist"
         tools:layout="@layout/fragment_watchlist" />
+    <fragment
+        android:id="@+id/aiAssistantFragment"
+        android:name="com.example.cryptotracker.AiAssistantFragment"
+        android:label="AI Assistant"
+        tools:layout="@layout/fragment_ai_assistant" />
+    <fragment
+        android:id="@+id/paperTradingFragment"
+        android:name="com.example.cryptotracker.PaperTradingFragment"
+        android:label="Paper Trading"
+        tools:layout="@layout/fragment_paper_trading" />
 </navigation>

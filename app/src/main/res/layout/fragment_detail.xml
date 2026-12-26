@@ -53,6 +53,20 @@
             android:textColor="@color/cg_text_secondary"
             android:textSize="12sp" />
 
+        <TextView
+            android:id="@+id/btnDetailAiAnalyze"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_pill_chip_active"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:text="Phân tích AI"
+            android:textColor="@color/white"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <ImageView
             android:id="@+id/btnWatchlistStar"
             android:layout_width="36dp"

@@ -29,8 +29,36 @@
             style="?android:attr/progressBarStyleSmall"
             android:layout_width="18dp"
             android:layout_height="18dp"
-            android:layout_marginEnd="10dp"
+            android:layout_marginEnd="8dp"
             android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btnPortfolioPaperTrade"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_pill_chip"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:text="Giả lập"
+            android:textColor="@color/cg_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnPortfolioAiAnalyze"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_pill_chip_active"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:text="AI"
+            android:textColor="@color/white"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <ImageView
             android:id="@+id/btnPortfolioAddTop"

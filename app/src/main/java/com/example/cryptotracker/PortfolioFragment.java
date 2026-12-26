@@ -143,6 +143,20 @@ public class PortfolioFragment extends Fragment {
 
     private void bindViews(View view) {
         btnPortfolioAddTop = view.findViewById(R.id.btnPortfolioAddTop);
+        View btnPaperTrade = view.findViewById(R.id.btnPortfolioPaperTrade);
+        if (btnPaperTrade != null) {
+            btnPaperTrade.setOnClickListener(v ->
+                    androidx.navigation.Navigation.findNavController(v).navigate(R.id.paperTradingFragment)
+            );
+        }
+        View btnPortfolioAi = view.findViewById(R.id.btnPortfolioAiAnalyze);
+        if (btnPortfolioAi != null) {
+            btnPortfolioAi.setOnClickListener(v -> {
+                Bundle args = new Bundle();
+                args.putString(AiAssistantFragment.ARG_AUTO_PROMPT, "Đánh giá rủi ro và phân bổ danh mục đầu tư hiện tại của tôi");
+                androidx.navigation.Navigation.findNavController(v).navigate(R.id.aiAssistantFragment, args);
+            });
+        }
         btnTogglePrivacy = view.findViewById(R.id.btnTogglePrivacy);
         progressPortfolioSync = view.findViewById(R.id.progressPortfolioSync);
         progressLineChart = view.findViewById(R.id.progressLineChart);

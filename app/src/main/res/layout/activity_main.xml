@@ -18,6 +18,29 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
+    <!-- Floating Draggable AI Assistant Chat Bubble -->
+    <FrameLayout
+        android:id="@+id/fabAiBubble"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_ai_bubble"
+        android:clickable="true"
+        android:contentDescription="Trợ lý AI"
+        android:elevation="8dp"
+        android:focusable="true"
+        app:layout_constraintBottom_toTopOf="@id/bottomNavDivider"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:contentDescription="Trợ lý AI"
+            android:src="@drawable/ic_ai_chat" />
+    </FrameLayout>
+
     <View
         android:id="@+id/bottomNavDivider"
         android:layout_width="0dp"

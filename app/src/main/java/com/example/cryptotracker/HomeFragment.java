@@ -42,8 +42,10 @@ public class HomeFragment extends Fragment {
     private TextView tvGlobalMarketCap, tvGlobalVolume, tvAltcoinIndex;
     private FearGreedGaugeView gaugeFearGreed;
     private ProgressBar pbAltcoinSeason;
-    private RecyclerView rvGainers, rvLosers;
+    private RecyclerView rvGainers, rvLosers, rvFeaturedNews;
     private TrendingAdapter gainersAdapter, losersAdapter;
+    private NewsAdapter featuredNewsAdapter;
+    private TextView tvFeaturedNewsStatus;
 
     private SharedPreferences homeCachePrefs;
     private int currentTabPos = 0;
@@ -58,6 +60,16 @@ public class HomeFragment extends Fragment {
         tabLayoutHome = view.findViewById(R.id.tabLayoutHome);
         scrollOverview = view.findViewById(R.id.scrollOverview);
         homeTabContainer = view.findViewById(R.id.homeTabContainer);
+
+        rvFeaturedNews = view.findViewById(R.id.rvFeaturedNews);
+        tvFeaturedNewsStatus = view.findViewById(R.id.tvFeaturedNewsStatus);
+        View btnSeeAllNews = view.findViewById(R.id.btnHomeSeeAllNews);
+        if (btnSeeAllNews != null) {
+            btnSeeAllNews.setOnClickListener(v -> {
+                TabLayout.Tab newsTab = tabLayoutHome.getTabAt(6);
+                if (newsTab != null) newsTab.select();
+            });
+        }
 
         tvFearGreedValue = view.findViewById(R.id.tvFearGreedValue);
         tvFearGreedText = view.findViewById(R.id.tvFearGreedText);
@@ -78,6 +90,7 @@ public class HomeFragment extends Fragment {
         fetchFearAndGreedIndex();
         fetchGlobalMarketData();
         setupAltcoinSeasonMock();
+        fetchFeaturedNews();
 
         return view;
     }
@@ -101,6 +114,8 @@ public class HomeFragment extends Fragment {
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Sổ lệnh"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Long/Short"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Funding"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Cá voi"));
+        tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Tin tức"));
 
         tabLayoutHome.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
@@ -152,8 +167,14 @@ public class HomeFragment extends Fragment {
             case 3:
                 target = new LongShortFragment();
                 break;
-            default:
+            case 4:
                 target = new FundingFragment();
+                break;
+            case 5:
+                target = new WhaleTrackerFragment();
+                break;
+            default:
+                target = new NewsFragment();
                 break;
         }
 
@@ -171,6 +192,38 @@ public class HomeFragment extends Fragment {
         rvLosers.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
         losersAdapter = new TrendingAdapter(new ArrayList<>());
         rvLosers.setAdapter(losersAdapter);
+
+        rvFeaturedNews.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvFeaturedNews.setNestedScrollingEnabled(false);
+        featuredNewsAdapter = new NewsAdapter(new ArrayList<>());
+        rvFeaturedNews.setAdapter(featuredNewsAdapter);
+    }
+
+    private void fetchFeaturedNews() {
+        if (tvFeaturedNewsStatus != null) {
+            tvFeaturedNewsStatus.setVisibility(View.VISIBLE);
+            tvFeaturedNewsStatus.setText("Đang tải tin tức nổi bật...");
+        }
+        NewsRepository.fetchNews(false, new NewsRepository.NewsCallback() {
+            @Override
+            public void onSuccess(@NonNull List<NewsAdapter.NewsArticle> articles) {
+                if (!isAdded()) return;
+                List<NewsAdapter.NewsArticle> top = new ArrayList<>(articles.subList(0, Math.min(6, articles.size())));
+                featuredNewsAdapter.updateData(top);
+                if (tvFeaturedNewsStatus != null) {
+                    tvFeaturedNewsStatus.setVisibility(top.isEmpty() ? View.VISIBLE : View.GONE);
+                }
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                if (!isAdded()) return;
+                if (tvFeaturedNewsStatus != null) {
+                    tvFeaturedNewsStatus.setVisibility(View.VISIBLE);
+                    tvFeaturedNewsStatus.setText(message);
+                }
+            }
+        });
     }
 
     private void fetchMarketData() {

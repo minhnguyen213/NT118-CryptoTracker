@@ -212,6 +212,22 @@ public class DetailFragment extends Fragment {
     private void bindViews(View view) {
         ImageView btnBack = view.findViewById(R.id.btnBack);
         btnWatchlistStar = view.findViewById(R.id.btnWatchlistStar);
+        View btnDetailAiAnalyze = view.findViewById(R.id.btnDetailAiAnalyze);
+        if (btnDetailAiAnalyze != null) {
+            btnDetailAiAnalyze.setOnClickListener(v -> {
+                Bundle args = new Bundle();
+                String sym = tvDetailSymbol != null && tvDetailSymbol.getText() != null
+                        ? tvDetailSymbol.getText().toString() : "BTC/USDT";
+                String priceStr = tvDetailPrice != null && tvDetailPrice.getText() != null
+                        ? tvDetailPrice.getText().toString() : "";
+                String chgStr = tvDetailChange != null && tvDetailChange.getText() != null
+                        ? tvDetailChange.getText().toString() : "";
+                args.putString(AiAssistantFragment.ARG_AUTO_PROMPT, "Phân tích nhanh " + sym + " hiện tại");
+                args.putString(AiAssistantFragment.ARG_CONTEXT_DATA,
+                        "Cặp coin đang xem: " + sym + ", Giá: " + priceStr + ", Biến động 24h: " + chgStr);
+                Navigation.findNavController(v).navigate(R.id.aiAssistantFragment, args);
+            });
+        }
         ivDetailLogo = view.findViewById(R.id.ivDetailLogo);
         tvDetailSymbol = view.findViewById(R.id.tvDetailSymbol);
         tvDetailSource = view.findViewById(R.id.tvDetailSource);
