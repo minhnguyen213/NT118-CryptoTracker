@@ -6,7 +6,7 @@
     android:background="@color/cg_bg_primary"
     android:orientation="vertical">
 
-    <!-- Top Header -->
+    <!-- Top Header with Multi-Portfolio Switcher -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="52dp"
@@ -14,15 +14,43 @@
         android:orientation="horizontal"
         android:paddingHorizontal="16dp">
 
-        <TextView
+        <LinearLayout
+            android:id="@+id/layoutPortfolioSelector"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:id="@+id/tvSelectedPortfolioName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:maxWidth="230dp"
+                android:text="Danh mục đầu tư"
+                android:textColor="@color/cg_text_primary"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivPortfolioSelectorChevron"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="5dp"
+                android:src="@drawable/ic_chevron_down"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <View
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:fontFamily="sans-serif-medium"
-            android:text="Danh mục đầu tư"
-            android:textColor="@color/cg_text_primary"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <ProgressBar
             android:id="@+id/progressPortfolioSync"
@@ -290,53 +318,72 @@
                 android:layout_height="0.8dp"
                 android:background="@color/cg_divider" />
 
-            <!-- 3 Pill Mode Tabs (Coinglass Style) -->
-            <LinearLayout
+            <!-- 4 Pill Mode Tabs (Coinglass Style, Horizontally Scrollable) -->
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="10dp">
+                android:scrollbars="none">
 
-                <TextView
-                    android:id="@+id/chipModeHoldings"
+                <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_pill_chip_active"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:paddingHorizontal="14dp"
-                    android:text="Số lượng nắm giữ"
-                    android:textColor="@color/white"
-                    android:textSize="13sp" />
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="10dp">
 
-                <TextView
-                    android:id="@+id/chipModeAllocation"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_pill_chip"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:paddingHorizontal="14dp"
-                    android:text="Phân bổ"
-                    android:textColor="@color/cg_text_secondary"
-                    android:textSize="13sp" />
+                    <TextView
+                        android:id="@+id/chipModeHoldings"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:background="@drawable/bg_pill_chip_active"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingHorizontal="14dp"
+                        android:text="Số lượng nắm giữ"
+                        android:textColor="@color/white"
+                        android:textSize="13sp" />
 
-                <TextView
-                    android:id="@+id/chipModeAnalytics"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_pill_chip"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:paddingHorizontal="14dp"
-                    android:text="Phân tích"
-                    android:textColor="@color/cg_text_secondary"
-                    android:textSize="13sp" />
-            </LinearLayout>
+                    <TextView
+                        android:id="@+id/chipModeAllocation"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_pill_chip"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingHorizontal="14dp"
+                        android:text="Phân bổ"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipModeAnalytics"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_pill_chip"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingHorizontal="14dp"
+                        android:text="Phân tích"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipModeHistory"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_pill_chip"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingHorizontal="14dp"
+                        android:text="Lịch sử"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
 
             <!-- ==================== MODE 1: HOLDINGS + EQUITY LINE CHART ==================== -->
             <LinearLayout
@@ -427,44 +474,44 @@
                     android:layout_marginTop="4dp"
                     android:background="@color/cg_divider" />
 
-                <!-- Holdings Table Header -->
+                <!-- Holdings Table Header (Matches exact column weights of item_portfolio_holding) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="14dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="36dp"
                     android:paddingTop="12dp"
                     android:paddingBottom="6dp">
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1.45"
                         android:fontFamily="sans-serif-medium"
                         android:text="Tài sản"
                         android:textColor="@color/cg_text_secondary"
                         android:textSize="12sp" />
 
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="14dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="0.95"
                         android:fontFamily="sans-serif-medium"
                         android:gravity="end"
-                        android:minWidth="82dp"
                         android:text="Giá / 24h"
                         android:textColor="@color/cg_text_secondary"
                         android:textSize="12sp" />
 
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="36dp"
+                        android:layout_weight="0.95"
                         android:fontFamily="sans-serif-medium"
                         android:gravity="end"
-                        android:minWidth="88dp"
                         android:text="Số lượng"
                         android:textColor="@color/cg_text_secondary"
                         android:textSize="12sp" />
@@ -734,6 +781,37 @@
                             android:textSize="13sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0.8dp"
+                        android:layout_marginVertical="10dp"
+                        android:background="@color/cg_divider" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Lời / lỗ đã chốt (Realized PnL)"
+                            android:textColor="@color/cg_text_secondary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvAnalyticsRealizedPnl"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="$0.00"
+                            android:textColor="@color/cg_text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- Per-Coin PnL BarChart -->
@@ -769,6 +847,95 @@
                         android:layout_height="200dp"
                         android:layout_marginTop="8dp" />
                 </LinearLayout>
+            </LinearLayout>
+
+            <!-- ==================== MODE 4: TRANSACTION HISTORY (BUY / SELL) ==================== -->
+            <LinearLayout
+                android:id="@+id/layoutModeHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:visibility="gone">
+
+                <!-- Filter Chips (Tất cả | Mua | Bán) + Realized PnL Summary -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingBottom="10dp">
+
+                    <TextView
+                        android:id="@+id/chipHistoryAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:background="@drawable/bg_pill_chip_active"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="Tất cả"
+                        android:textColor="@color/white"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/chipHistoryBuy"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_pill_chip"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="Mua"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/chipHistorySell"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_pill_chip"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="Bán"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="12sp" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/tvHistoryCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0 giao dịch"
+                        android:textColor="@color/cg_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvHistoryEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_flat"
+                    android:gravity="center"
+                    android:padding="24dp"
+                    android:text="Chưa có lịch sử giao dịch Mua / Bán nào trong danh mục này."
+                    android:textColor="@color/cg_text_secondary"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvPortfolioTransactions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"
+                    tools:listitem="@layout/item_portfolio_transaction" />
             </LinearLayout>
 
         </LinearLayout>

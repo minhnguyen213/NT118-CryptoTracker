@@ -1,5 +1,6 @@
 package com.example.cryptotracker;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -64,6 +65,11 @@ public class PortfolioFragment extends Fragment {
     private static final int MODE_HOLDINGS = 0;
     private static final int MODE_ALLOCATION = 1;
     private static final int MODE_ANALYTICS = 2;
+    private static final int MODE_HISTORY = 3;
+
+    private static final int HISTORY_FILTER_ALL = 0;
+    private static final int HISTORY_FILTER_BUY = 1;
+    private static final int HISTORY_FILTER_SELL = 2;
 
     private static final int COLOR_PRIMARY = Color.parseColor("#14171F");
     private static final int COLOR_SECONDARY = Color.parseColor("#7E8696");
@@ -87,31 +93,38 @@ public class PortfolioFragment extends Fragment {
     private SharedPreferences uiPrefs;
     private PortfolioHistoryLoader historyLoader;
 
+    private LinearLayout layoutPortfolioSelector;
+    private TextView tvSelectedPortfolioName;
+    private ImageView ivPortfolioSelectorChevron;
     private ImageView btnPortfolioAddTop, btnTogglePrivacy;
     private ProgressBar progressPortfolioSync, progressLineChart;
     private LinearLayout layoutPortfolioGuest, layoutPortfolioEmpty;
     private NestedScrollView scrollPortfolioContent;
 
     private TextView tvPortfolioTotalValue, tvPortfolioChange24h, tvPortfolioTotalPnl;
-    private TextView chipModeHoldings, chipModeAllocation, chipModeAnalytics;
-    private LinearLayout layoutModeHoldings, layoutModeAllocation, layoutModeAnalytics;
+    private TextView chipModeHoldings, chipModeAllocation, chipModeAnalytics, chipModeHistory;
+    private LinearLayout layoutModeHoldings, layoutModeAllocation, layoutModeAnalytics, layoutModeHistory;
 
     private TextView chipRange24h, chipRange7d, chipRange30d, tvChartScrubInfo;
     private LineChart portfolioLineChart;
     private PieChart portfolioPieChart;
     private BarChart portfolioPnlBarChart;
     private TextView tvAnalyticsCostBasis, tvAnalyticsCurrentValue, tvAnalyticsTotalPnl, tvAnalytics24h;
-    private TextView tvAnalyticsBestAsset, tvAnalyticsWorstAsset, tvPnlBarSelected;
+    private TextView tvAnalyticsBestAsset, tvAnalyticsWorstAsset, tvAnalyticsRealizedPnl, tvPnlBarSelected;
+    private TextView chipHistoryAll, chipHistoryBuy, chipHistorySell, tvHistoryCount, tvHistoryEmpty;
 
     private PortfolioAdapter holdingsAdapter;
     private AllocationAdapter allocationAdapter;
+    private PortfolioTransactionAdapter transactionAdapter;
 
     private List<PortfolioAsset> currentAssets = new ArrayList<>();
+    private List<PortfolioTransaction> currentTransactions = new ArrayList<>();
     private final List<PortfolioHistoryLoader.HistoryPoint> currentHistoryPoints = new ArrayList<>();
     private final List<PortfolioAsset> pnlBarAssets = new ArrayList<>();
     private double latestChartCostBasis = 0.0;
 
     private int currentMode = MODE_HOLDINGS;
+    private int historyFilter = HISTORY_FILTER_ALL;
     private int selectedRange = PortfolioHistoryLoader.RANGE_24H;
     private boolean privacyHidden = false;
     private String lastLoadedHistorySignature = "";
@@ -142,6 +155,9 @@ public class PortfolioFragment extends Fragment {
     }
 
     private void bindViews(View view) {
+        layoutPortfolioSelector = view.findViewById(R.id.layoutPortfolioSelector);
+        tvSelectedPortfolioName = view.findViewById(R.id.tvSelectedPortfolioName);
+        ivPortfolioSelectorChevron = view.findViewById(R.id.ivPortfolioSelectorChevron);
         btnPortfolioAddTop = view.findViewById(R.id.btnPortfolioAddTop);
         btnTogglePrivacy = view.findViewById(R.id.btnTogglePrivacy);
         progressPortfolioSync = view.findViewById(R.id.progressPortfolioSync);
@@ -158,10 +174,12 @@ public class PortfolioFragment extends Fragment {
         chipModeHoldings = view.findViewById(R.id.chipModeHoldings);
         chipModeAllocation = view.findViewById(R.id.chipModeAllocation);
         chipModeAnalytics = view.findViewById(R.id.chipModeAnalytics);
+        chipModeHistory = view.findViewById(R.id.chipModeHistory);
 
         layoutModeHoldings = view.findViewById(R.id.layoutModeHoldings);
         layoutModeAllocation = view.findViewById(R.id.layoutModeAllocation);
         layoutModeAnalytics = view.findViewById(R.id.layoutModeAnalytics);
+        layoutModeHistory = view.findViewById(R.id.layoutModeHistory);
 
         chipRange24h = view.findViewById(R.id.chipRange24h);
         chipRange7d = view.findViewById(R.id.chipRange7d);
@@ -178,20 +196,18 @@ public class PortfolioFragment extends Fragment {
         tvAnalytics24h = view.findViewById(R.id.tvAnalytics24h);
         tvAnalyticsBestAsset = view.findViewById(R.id.tvAnalyticsBestAsset);
         tvAnalyticsWorstAsset = view.findViewById(R.id.tvAnalyticsWorstAsset);
+        tvAnalyticsRealizedPnl = view.findViewById(R.id.tvAnalyticsRealizedPnl);
         tvPnlBarSelected = view.findViewById(R.id.tvPnlBarSelected);
+
+        chipHistoryAll = view.findViewById(R.id.chipHistoryAll);
+        chipHistoryBuy = view.findViewById(R.id.chipHistoryBuy);
+        chipHistorySell = view.findViewById(R.id.chipHistorySell);
+        tvHistoryCount = view.findViewById(R.id.tvHistoryCount);
+        tvHistoryEmpty = view.findViewById(R.id.tvHistoryEmpty);
 
         RecyclerView rvHoldings = view.findViewById(R.id.rvPortfolioHoldings);
         rvHoldings.setLayoutManager(new LinearLayoutManager(getContext()));
-        holdingsAdapter = new PortfolioAdapter(asset -> PortfolioEditDialog.showForCoin(
-                requireContext(),
-                sharedViewModel,
-                asset.getCoinId(),
-                asset.getCoinSymbol(),
-                asset.getCoinName(),
-                asset.getImageUrl(),
-                asset.getCurrentPrice(),
-                true
-        ));
+        holdingsAdapter = new PortfolioAdapter(this::handleEditAssetClick);
         holdingsAdapter.setPrivacyHidden(privacyHidden);
         rvHoldings.setAdapter(holdingsAdapter);
 
@@ -199,9 +215,89 @@ public class PortfolioFragment extends Fragment {
         rvAllocation.setLayoutManager(new LinearLayoutManager(getContext()));
         allocationAdapter = new AllocationAdapter();
         rvAllocation.setAdapter(allocationAdapter);
+
+        RecyclerView rvTransactions = view.findViewById(R.id.rvPortfolioTransactions);
+        rvTransactions.setLayoutManager(new LinearLayoutManager(getContext()));
+        transactionAdapter = new PortfolioTransactionAdapter(
+                tx -> new AlertDialog.Builder(requireContext())
+                        .setTitle("Xóa bản ghi lịch sử?")
+                        .setMessage("Thao tác này chỉ xóa dòng lịch sử giao dịch này và không làm thay đổi số dư nắm giữ hiện tại.")
+                        .setNegativeButton("Hủy", null)
+                        .setPositiveButton("Xóa", (d, which) ->
+                                sharedViewModel.deletePortfolioTransaction(tx.getId(), (ok, msg) -> {
+                                    if (isAdded() && msg != null && !msg.isEmpty()) {
+                                        Toast.makeText(getContext(), msg, Toast.LENGTH_SHORT).show();
+                                    }
+                                })
+                        )
+                        .show(),
+                sharedViewModel::getPortfolioNameById
+        );
+        rvTransactions.setAdapter(transactionAdapter);
+    }
+
+    private void handleEditAssetClick(@NonNull PortfolioAsset asset) {
+        if (asset.getPortfolioId() != Portfolio.ALL_PORTFOLIOS_ID) {
+            PortfolioEditDialog.showForCoin(
+                    requireContext(),
+                    sharedViewModel,
+                    asset.getPortfolioId(),
+                    asset.getCoinId(),
+                    asset.getCoinSymbol(),
+                    asset.getCoinName(),
+                    asset.getImageUrl(),
+                    asset.getCurrentPrice(),
+                    true
+            );
+            return;
+        }
+
+        // Đang ở chế độ "Tất cả danh mục": tìm danh mục chứa coin này
+        List<PortfolioHolding> matches = sharedViewModel.findHoldingsAcrossPortfolios(asset.getCoinId());
+        if (matches.isEmpty()) return;
+        if (matches.size() == 1) {
+            PortfolioEditDialog.showForCoin(
+                    requireContext(),
+                    sharedViewModel,
+                    matches.get(0).getPortfolioId(),
+                    asset.getCoinId(),
+                    asset.getCoinSymbol(),
+                    asset.getCoinName(),
+                    asset.getImageUrl(),
+                    asset.getCurrentPrice(),
+                    true
+            );
+            return;
+        }
+
+        String[] labels = new String[matches.size()];
+        for (int i = 0; i < matches.size(); i++) {
+            PortfolioHolding h = matches.get(i);
+            labels[i] = sharedViewModel.getPortfolioNameById(h.getPortfolioId())
+                    + " (" + PortfolioAdapter.formatQuantity(h.getQuantity()) + " " + h.getCoinSymbol() + ")";
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Chọn danh mục chứa " + asset.getCoinSymbol())
+                .setItems(labels, (d, which) -> PortfolioEditDialog.showForCoin(
+                        requireContext(),
+                        sharedViewModel,
+                        matches.get(which).getPortfolioId(),
+                        asset.getCoinId(),
+                        asset.getCoinSymbol(),
+                        asset.getCoinName(),
+                        asset.getImageUrl(),
+                        asset.getCurrentPrice(),
+                        true
+                ))
+                .show();
     }
 
     private void setupListeners(View view) {
+        layoutPortfolioSelector.setOnClickListener(v -> {
+            if (!sharedViewModel.isUserLoggedIn()) return;
+            PortfolioSelectorDialog.show(requireContext(), sharedViewModel, privacyHidden);
+        });
+
         View.OnClickListener openAddCoinFlow = v -> {
             if (!sharedViewModel.isUserLoggedIn()) {
                 navigateToProfileLogin();
@@ -211,6 +307,7 @@ public class PortfolioFragment extends Fragment {
                     PortfolioEditDialog.showForCoin(
                             requireContext(),
                             sharedViewModel,
+                            sharedViewModel.getTargetPortfolioIdForNewTrade(),
                             coin.getId() != null ? coin.getId() : "",
                             coin.getSymbol() != null ? coin.getSymbol() : "",
                             coin.getName() != null ? coin.getName() : "",
@@ -235,11 +332,17 @@ public class PortfolioFragment extends Fragment {
             showDefaultScrubInfo();
             if (currentMode == MODE_ALLOCATION) renderAllocationView();
             if (currentMode == MODE_ANALYTICS) renderAnalyticsView();
+            if (currentMode == MODE_HISTORY) renderHistoryView();
         });
 
         chipModeHoldings.setOnClickListener(v -> selectMode(MODE_HOLDINGS));
         chipModeAllocation.setOnClickListener(v -> selectMode(MODE_ALLOCATION));
         chipModeAnalytics.setOnClickListener(v -> selectMode(MODE_ANALYTICS));
+        chipModeHistory.setOnClickListener(v -> selectMode(MODE_HISTORY));
+
+        chipHistoryAll.setOnClickListener(v -> selectHistoryFilter(HISTORY_FILTER_ALL));
+        chipHistoryBuy.setOnClickListener(v -> selectHistoryFilter(HISTORY_FILTER_BUY));
+        chipHistorySell.setOnClickListener(v -> selectHistoryFilter(HISTORY_FILTER_SELL));
 
         chipRange24h.setOnClickListener(v -> selectRange(PortfolioHistoryLoader.RANGE_24H));
         chipRange7d.setOnClickListener(v -> selectRange(PortfolioHistoryLoader.RANGE_7D));
@@ -247,8 +350,24 @@ public class PortfolioFragment extends Fragment {
     }
 
     private void observeViewModel() {
+        sharedViewModel.getPortfolioList().observe(getViewLifecycleOwner(), portfolios -> updatePortfolioHeaderTitle());
+        sharedViewModel.getSelectedPortfolioId().observe(getViewLifecycleOwner(), id -> {
+            updatePortfolioHeaderTitle();
+            lastLoadedHistorySignature = "";
+        });
+
         sharedViewModel.getPortfolioAssets().observe(getViewLifecycleOwner(), assets -> {
             currentAssets = assets != null ? new ArrayList<>(assets) : new ArrayList<>();
+            refreshVisibleState();
+        });
+
+        sharedViewModel.getPortfolioTransactions().observe(getViewLifecycleOwner(), txs -> {
+            currentTransactions = txs != null ? new ArrayList<>(txs) : new ArrayList<>();
+            if (currentMode == MODE_HISTORY) {
+                renderHistoryView();
+            } else if (currentMode == MODE_ANALYTICS) {
+                renderAnalyticsView();
+            }
             refreshVisibleState();
         });
 
@@ -261,6 +380,7 @@ public class PortfolioFragment extends Fragment {
         sharedViewModel.getSessionExpiredEvent().observe(getViewLifecycleOwner(), expired -> {
             if (Boolean.TRUE.equals(expired)) {
                 currentAssets.clear();
+                currentTransactions.clear();
                 lastLoadedHistorySignature = "";
                 refreshVisibleState();
             }
@@ -274,6 +394,16 @@ public class PortfolioFragment extends Fragment {
         });
     }
 
+    private void updatePortfolioHeaderTitle() {
+        if (!sharedViewModel.isUserLoggedIn()) {
+            tvSelectedPortfolioName.setText("Danh mục đầu tư");
+            ivPortfolioSelectorChevron.setVisibility(View.GONE);
+            return;
+        }
+        tvSelectedPortfolioName.setText(sharedViewModel.getSelectedPortfolioDisplayName());
+        ivPortfolioSelectorChevron.setVisibility(View.VISIBLE);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -284,6 +414,8 @@ public class PortfolioFragment extends Fragment {
     }
 
     private void refreshVisibleState() {
+        updatePortfolioHeaderTitle();
+
         if (!sharedViewModel.isUserLoggedIn()) {
             btnPortfolioAddTop.setVisibility(View.GONE);
             layoutPortfolioGuest.setVisibility(View.VISIBLE);
@@ -296,7 +428,8 @@ public class PortfolioFragment extends Fragment {
         btnPortfolioAddTop.setVisibility(View.VISIBLE);
         layoutPortfolioGuest.setVisibility(View.GONE);
 
-        if (currentAssets.isEmpty()) {
+        // Nếu không còn coin nắm giữ NHƯNG vẫn có lịch sử giao dịch (ví dụ vừa bán hết 100%), vẫn cho xem tab Lịch sử!
+        if (currentAssets.isEmpty() && currentTransactions.isEmpty()) {
             layoutPortfolioEmpty.setVisibility(View.VISIBLE);
             scrollPortfolioContent.setVisibility(View.GONE);
             stopBinanceWebSocket();
@@ -313,12 +446,19 @@ public class PortfolioFragment extends Fragment {
             renderAllocationView();
         } else if (currentMode == MODE_ANALYTICS) {
             renderAnalyticsView();
+        } else if (currentMode == MODE_HISTORY) {
+            renderHistoryView();
         }
 
-        loadHistoryChartIfNeeded(false);
-
-        if (binanceWebSocket == null) {
-            startBinanceWebSocket();
+        if (!currentAssets.isEmpty()) {
+            loadHistoryChartIfNeeded(false);
+            if (binanceWebSocket == null) {
+                startBinanceWebSocket();
+            }
+        } else {
+            portfolioLineChart.clear();
+            currentHistoryPoints.clear();
+            stopBinanceWebSocket();
         }
     }
 
@@ -330,6 +470,8 @@ public class PortfolioFragment extends Fragment {
             renderAllocationView();
         } else if (mode == MODE_ANALYTICS) {
             renderAnalyticsView();
+        } else if (mode == MODE_HISTORY) {
+            renderHistoryView();
         } else {
             loadHistoryChartIfNeeded(false);
         }
@@ -339,10 +481,39 @@ public class PortfolioFragment extends Fragment {
         styleModeChip(chipModeHoldings, currentMode == MODE_HOLDINGS);
         styleModeChip(chipModeAllocation, currentMode == MODE_ALLOCATION);
         styleModeChip(chipModeAnalytics, currentMode == MODE_ANALYTICS);
+        styleModeChip(chipModeHistory, currentMode == MODE_HISTORY);
 
         layoutModeHoldings.setVisibility(currentMode == MODE_HOLDINGS ? View.VISIBLE : View.GONE);
         layoutModeAllocation.setVisibility(currentMode == MODE_ALLOCATION ? View.VISIBLE : View.GONE);
         layoutModeAnalytics.setVisibility(currentMode == MODE_ANALYTICS ? View.VISIBLE : View.GONE);
+        layoutModeHistory.setVisibility(currentMode == MODE_HISTORY ? View.VISIBLE : View.GONE);
+    }
+
+    private void selectHistoryFilter(int filter) {
+        if (historyFilter == filter) return;
+        historyFilter = filter;
+        styleModeChip(chipHistoryAll, filter == HISTORY_FILTER_ALL);
+        styleModeChip(chipHistoryBuy, filter == HISTORY_FILTER_BUY);
+        styleModeChip(chipHistorySell, filter == HISTORY_FILTER_SELL);
+        renderHistoryView();
+    }
+
+    private void renderHistoryView() {
+        List<PortfolioTransaction> filtered = new ArrayList<>();
+        for (PortfolioTransaction tx : currentTransactions) {
+            if (historyFilter == HISTORY_FILTER_BUY && tx.isSell()) continue;
+            if (historyFilter == HISTORY_FILTER_SELL && !tx.isSell()) continue;
+            filtered.add(tx);
+        }
+
+        tvHistoryCount.setText(filtered.size() + " giao dịch");
+        boolean isEmpty = filtered.isEmpty();
+        tvHistoryEmpty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+        transactionAdapter.submitList(
+                filtered,
+                sharedViewModel.isAllPortfoliosSelected(),
+                privacyHidden
+        );
     }
 
     private void styleModeChip(TextView chip, boolean active) {
@@ -810,6 +981,18 @@ public class PortfolioFragment extends Fragment {
             ));
         } else {
             tvAnalyticsWorstAsset.setText("--");
+        }
+
+        double realizedPnl = sharedViewModel.getRealizedPnlForCurrentSelection();
+        if (privacyHidden) {
+            tvAnalyticsRealizedPnl.setTextColor(COLOR_PRIMARY);
+            tvAnalyticsRealizedPnl.setText("••••");
+        } else if (Math.abs(realizedPnl) < 0.0001) {
+            tvAnalyticsRealizedPnl.setTextColor(COLOR_SECONDARY);
+            tvAnalyticsRealizedPnl.setText("$0.00");
+        } else {
+            tvAnalyticsRealizedPnl.setTextColor(realizedPnl >= 0 ? COLOR_UP : COLOR_DOWN);
+            tvAnalyticsRealizedPnl.setText(PortfolioAdapter.formatSignedMoney(realizedPnl));
         }
 
         // Per-coin PnL BarChart (Top 8 theo độ lớn lời/lỗ)

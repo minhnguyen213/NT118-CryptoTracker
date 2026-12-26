@@ -169,11 +169,11 @@ public class PortfolioAdapter extends RecyclerView.Adapter<PortfolioAdapter.Hold
             holder.tvPnl.setText(String.format(Locale.US, "%s%.1f%%", pnlPct >= 0 ? "+" : "", pnlPct));
         } else {
             holder.tvValueUsd.setText(formatMoney(asset.getCurrentValue()));
-            holder.tvQuantity.setText(formatQuantity(asset.getQuantity()) + " " + asset.getCoinSymbol());
+            holder.tvQuantity.setText(formatCompactQuantity(asset.getQuantity()) + " " + asset.getCoinSymbol());
             holder.tvPnl.setText(String.format(
                     Locale.US,
                     "%s (%s%.1f%%)",
-                    formatSignedMoney(pnlUsd),
+                    formatCompactSignedMoney(pnlUsd),
                     pnlPct >= 0 ? "+" : "",
                     pnlPct
             ));
@@ -211,8 +211,27 @@ public class PortfolioAdapter extends RecyclerView.Adapter<PortfolioAdapter.Hold
         return sign + "$" + String.format(Locale.US, "%,.2f", abs);
     }
 
+    public static String formatCompactSignedMoney(double val) {
+        String sign = val >= 0 ? "+" : "-";
+        double abs = Math.abs(val);
+        if (abs >= 1_000_000.0) return sign + "$" + stripTrailingZeros(String.format(Locale.US, "%.2f", abs / 1_000_000.0)) + "M";
+        if (abs >= 10_000.0) return sign + "$" + stripTrailingZeros(String.format(Locale.US, "%.1f", abs / 1_000.0)) + "K";
+        if (abs >= 100.0) return sign + "$" + String.format(Locale.US, "%,.1f", abs);
+        if (abs < 0.01 && abs > 0) return sign + "$" + String.format(Locale.US, "%.4f", abs);
+        return sign + "$" + String.format(Locale.US, "%,.2f", abs);
+    }
+
+    public static String formatCompactQuantity(double qty) {
+        double abs = Math.abs(qty);
+        if (abs >= 1_000_000_000_000.0) return stripTrailingZeros(String.format(Locale.US, "%.2f", qty / 1_000_000_000_000.0)) + "T";
+        if (abs >= 1_000_000_000.0) return stripTrailingZeros(String.format(Locale.US, "%.2f", qty / 1_000_000_000.0)) + "B";
+        if (abs >= 1_000_000.0) return stripTrailingZeros(String.format(Locale.US, "%.2f", qty / 1_000_000.0)) + "M";
+        if (abs >= 100_000.0) return stripTrailingZeros(String.format(Locale.US, "%.1f", qty / 1_000.0)) + "K";
+        return formatQuantity(qty);
+    }
+
     public static String formatQuantity(double qty) {
-        if (qty >= 1000.0) return String.format(Locale.US, "%,.2f", qty);
+        if (qty >= 1000.0) return stripTrailingZeros(String.format(Locale.US, "%,.2f", qty));
         if (qty >= 1.0) return stripTrailingZeros(String.format(Locale.US, "%.4f", qty));
         return stripTrailingZeros(String.format(Locale.US, "%.6f", qty));
     }

@@ -4,9 +4,10 @@ import androidx.annotation.NonNull;
 import java.util.Locale;
 
 /**
- * Bản ghi tài sản nắm giữ đồng bộ với bảng public.portfolio_holdings trên Supabase PostgreSQL.
+ * Bản ghi tài sản nắm giữ đồng bộ với bảng public.portfolio_holdings (gắn portfolio_id FK -> public.portfolios).
  */
 public class PortfolioHolding {
+    private final long portfolioId;
     private final String coinId;
     private final String coinSymbol;
     private final String coinName;
@@ -16,7 +17,8 @@ public class PortfolioHolding {
     private final String createdAt;
     private final String updatedAt;
 
-    public PortfolioHolding(@NonNull String coinId,
+    public PortfolioHolding(long portfolioId,
+                            @NonNull String coinId,
                             @NonNull String coinSymbol,
                             @NonNull String coinName,
                             @NonNull String coinImage,
@@ -24,6 +26,7 @@ public class PortfolioHolding {
                             double avgBuyPrice,
                             @NonNull String createdAt,
                             @NonNull String updatedAt) {
+        this.portfolioId = portfolioId;
         this.coinId = coinId.trim();
         this.coinSymbol = coinSymbol.trim().toUpperCase(Locale.US);
         this.coinName = coinName.trim().isEmpty() ? this.coinSymbol : coinName.trim();
@@ -32,6 +35,10 @@ public class PortfolioHolding {
         this.avgBuyPrice = avgBuyPrice;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+    }
+
+    public long getPortfolioId() {
+        return portfolioId;
     }
 
     @NonNull

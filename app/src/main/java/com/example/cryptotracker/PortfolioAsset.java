@@ -49,6 +49,10 @@ public class PortfolioAsset {
         return holding;
     }
 
+    public long getPortfolioId() {
+        return holding.getPortfolioId();
+    }
+
     @NonNull
     public String getCoinId() {
         return holding.getCoinId();

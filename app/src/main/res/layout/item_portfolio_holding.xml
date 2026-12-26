@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
-    android:paddingStart="16dp"
-    android:paddingEnd="8dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingEnd="6dp"
     android:paddingVertical="11dp">
 
+    <!-- Logo -->
     <FrameLayout
         android:id="@+id/layoutHoldingLogoBox"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:background="@drawable/bg_pill_chip"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:background="@drawable/bg_pill_chip">
 
         <TextView
             android:id="@+id/tvHoldingLogoFallback"
@@ -25,7 +25,7 @@
             android:gravity="center"
             android:text="BT"
             android:textColor="@color/cg_text_primary"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
 
         <ImageView
@@ -35,22 +35,19 @@
             android:scaleType="centerCrop" />
     </FrameLayout>
 
-    <!-- Left: Symbol + Individual PnL -->
+    <!-- Col 1: Symbol + Individual PnL (fixed proportional width, never crushed by long numbers) -->
     <LinearLayout
         android:id="@+id/layoutHoldingLeft"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="9dp"
         android:layout_marginEnd="6dp"
-        android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/layoutHoldingPrice"
-        app:layout_constraintStart_toEndOf="@id/layoutHoldingLogoBox"
-        app:layout_constraintTop_toTopOf="parent">
+        android:layout_weight="1.15"
+        android:orientation="vertical">
 
         <TextView
             android:id="@+id/tvHoldingSymbol"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
@@ -60,98 +57,113 @@
             android:textSize="14.5sp"
             android:textStyle="bold" />
 
-        <TextView
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/tvHoldingPnl"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="16dp"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
+            android:gravity="center_vertical|start"
             android:maxLines="1"
-            android:text="+$0.00 (0.0%)"
+            android:text="+$0.00 (+0.0%)"
             android:textColor="@color/cg_green"
-            android:textSize="11.5sp" />
+            android:textSize="11.5sp"
+            app:autoSizeMaxTextSize="11.5sp"
+            app:autoSizeMinTextSize="9sp"
+            app:autoSizeStepGranularity="0.5sp"
+            app:autoSizeTextType="uniform" />
     </LinearLayout>
 
-    <!-- Middle: Live Price + 24h% -->
+    <!-- Col 2: Live Price + 24h% (strictly aligned across all rows) -->
     <LinearLayout
         android:id="@+id/layoutHoldingPrice"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="0.95"
         android:gravity="end"
-        android:minWidth="80dp"
-        android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/layoutHoldingValue"
-        app:layout_constraintTop_toTopOf="parent">
+        android:orientation="vertical">
 
-        <TextView
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/tvHoldingPrice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="19dp"
             android:fontFamily="sans-serif-medium"
+            android:gravity="center_vertical|end"
+            android:maxLines="1"
             android:text="$0.00"
             android:textColor="@color/cg_text_primary"
             android:textSize="13.5sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            app:autoSizeMaxTextSize="13.5sp"
+            app:autoSizeMinTextSize="9.5sp"
+            app:autoSizeStepGranularity="0.5sp"
+            app:autoSizeTextType="uniform" />
 
         <TextView
             android:id="@+id/tvHoldingChange24h"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
+            android:gravity="end"
+            android:maxLines="1"
             android:text="+0.00%"
             android:textColor="@color/cg_green"
             android:textSize="11.5sp" />
     </LinearLayout>
 
-    <!-- Right: Total Value + Quantity -->
+    <!-- Col 3: Total Value + Compact Quantity (strictly aligned across all rows) -->
     <LinearLayout
         android:id="@+id/layoutHoldingValue"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="4dp"
+        android:layout_marginEnd="2dp"
+        android:layout_weight="0.95"
         android:gravity="end"
-        android:minWidth="86dp"
-        android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/btnEditHolding"
-        app:layout_constraintTop_toTopOf="parent">
+        android:orientation="vertical">
 
-        <TextView
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/tvHoldingValueUsd"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="19dp"
             android:fontFamily="sans-serif-medium"
+            android:gravity="center_vertical|end"
+            android:maxLines="1"
             android:text="$0.00"
             android:textColor="@color/cg_text_primary"
             android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="10sp"
+            app:autoSizeStepGranularity="0.5sp"
+            app:autoSizeTextType="uniform" />
 
-        <TextView
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/tvHoldingQuantity"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="16dp"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
+            android:gravity="center_vertical|end"
             android:maxLines="1"
             android:text="0 BTC"
             android:textColor="@color/cg_text_secondary"
-            android:textSize="11.5sp" />
+            android:textSize="11.5sp"
+            app:autoSizeMaxTextSize="11.5sp"
+            app:autoSizeMinTextSize="9sp"
+            app:autoSizeStepGranularity="0.5sp"
+            app:autoSizeTextType="uniform" />
     </LinearLayout>
 
     <!-- Edit Action Icon (Cách B) -->
     <ImageView
         android:id="@+id/btnEditHolding"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Chỉnh sửa tài sản"
-        android:padding="7dp"
-        android:src="@drawable/ic_edit"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        android:padding="5dp"
+        android:src="@drawable/ic_edit" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

@@ -65,17 +65,23 @@ public class SharedViewModel extends AndroidViewModel {
     private final MutableLiveData<Set<String>> watchlistCoinIds = new MutableLiveData<>(new HashSet<>());
     private final MutableLiveData<List<CryptoCoin>> watchlistCoins = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<Boolean> isWatchlistLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<List<Portfolio>> portfolioList = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<Long> selectedPortfolioId = new MutableLiveData<>(Portfolio.ALL_PORTFOLIOS_ID);
     private final MutableLiveData<List<PortfolioHolding>> portfolioHoldings = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<List<PortfolioAsset>> portfolioAssets = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<List<PortfolioTransaction>> portfolioTransactions = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<Boolean> isPortfolioLoading = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> sessionExpiredEvent = new MutableLiveData<>(false);
     private final List<WatchlistItem> cachedWatchlistItems = new ArrayList<>();
+    private final List<Portfolio> cachedPortfolios = new ArrayList<>();
     private final List<PortfolioHolding> cachedPortfolioHoldings = new ArrayList<>();
+    private final List<PortfolioTransaction> cachedPortfolioTransactions = new ArrayList<>();
     private final Map<String, CryptoCoin> extraWatchlistMarketCoins = new HashMap<>();
     private final Set<String> pendingWatchlistCoinIds = new HashSet<>();
     private final Set<String> pendingPortfolioCoinIds = new HashSet<>();
     private boolean isWatchlistLoaded = false;
     private boolean isPortfolioLoaded = false;
+    private long currentSelectedPortfolioId = Portfolio.ALL_PORTFOLIOS_ID;
     private boolean pendingOpenLoginForm = false;
     private long lastExtraCoinsFetchMs = 0L;
     private Call<List<CryptoCoin>> activeExtraWatchlistCall;
@@ -591,9 +597,15 @@ public class SharedViewModel extends AndroidViewModel {
         isPortfolioLoaded = false;
         isPortfolioLoading.setValue(false);
         pendingPortfolioCoinIds.clear();
+        cachedPortfolios.clear();
         cachedPortfolioHoldings.clear();
+        cachedPortfolioTransactions.clear();
+        currentSelectedPortfolioId = Portfolio.ALL_PORTFOLIOS_ID;
+        portfolioList.setValue(new ArrayList<>());
+        selectedPortfolioId.setValue(Portfolio.ALL_PORTFOLIOS_ID);
         portfolioHoldings.setValue(new ArrayList<>());
         portfolioAssets.setValue(new ArrayList<>());
+        portfolioTransactions.setValue(new ArrayList<>());
     }
 
     private void handleWatchlistSessionExpired() {
@@ -816,7 +828,15 @@ public class SharedViewModel extends AndroidViewModel {
         });
     }
 
-    // ==================== PORTFOLIO (DANH MỤC ĐẦU TƯ) ====================
+    // ==================== PORTFOLIO (ĐA DANH MỤC & LỊCH SỬ GIAO DỊCH) ====================
+
+    public LiveData<List<Portfolio>> getPortfolioList() {
+        return portfolioList;
+    }
+
+    public LiveData<Long> getSelectedPortfolioId() {
+        return selectedPortfolioId;
+    }
 
     public LiveData<List<PortfolioHolding>> getPortfolioHoldings() {
         return portfolioHoldings;
@@ -826,18 +846,132 @@ public class SharedViewModel extends AndroidViewModel {
         return portfolioAssets;
     }
 
+    public LiveData<List<PortfolioTransaction>> getPortfolioTransactions() {
+        return portfolioTransactions;
+    }
+
     public LiveData<Boolean> getIsPortfolioLoading() {
         return isPortfolioLoading;
     }
 
+    public long getCurrentSelectedPortfolioIdValue() {
+        return currentSelectedPortfolioId;
+    }
+
+    public boolean isAllPortfoliosSelected() {
+        return currentSelectedPortfolioId == Portfolio.ALL_PORTFOLIOS_ID;
+    }
+
+    public void selectPortfolio(long portfolioId) {
+        if (portfolioId != Portfolio.ALL_PORTFOLIOS_ID) {
+            boolean exists = false;
+            for (Portfolio p : cachedPortfolios) {
+                if (p.getId() == portfolioId) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) return;
+        }
+        currentSelectedPortfolioId = portfolioId;
+        selectedPortfolioId.setValue(portfolioId);
+        publishPortfolioState();
+    }
+
+    @NonNull
+    public String getSelectedPortfolioDisplayName() {
+        if (currentSelectedPortfolioId == Portfolio.ALL_PORTFOLIOS_ID) {
+            return "Tất cả danh mục";
+        }
+        for (Portfolio p : cachedPortfolios) {
+            if (p.getId() == currentSelectedPortfolioId) {
+                return p.getName();
+            }
+        }
+        return cachedPortfolios.isEmpty() ? "Danh mục đầu tư" : cachedPortfolios.get(0).getName();
+    }
+
+    @NonNull
+    public String getPortfolioNameById(long portfolioId) {
+        for (Portfolio p : cachedPortfolios) {
+            if (p.getId() == portfolioId) return p.getName();
+        }
+        return "Danh mục chính";
+    }
+
+    public long getTargetPortfolioIdForNewTrade() {
+        if (currentSelectedPortfolioId != Portfolio.ALL_PORTFOLIOS_ID) {
+            return currentSelectedPortfolioId;
+        }
+        for (Portfolio p : cachedPortfolios) {
+            if (p.isDefault()) return p.getId();
+        }
+        return cachedPortfolios.isEmpty() ? -1L : cachedPortfolios.get(0).getId();
+    }
+
+    public int getHoldingCountForPortfolio(long portfolioId) {
+        if (portfolioId == Portfolio.ALL_PORTFOLIOS_ID) {
+            Set<String> distinct = new HashSet<>();
+            for (PortfolioHolding h : cachedPortfolioHoldings) distinct.add(h.getCoinId());
+            return distinct.size();
+        }
+        int count = 0;
+        for (PortfolioHolding h : cachedPortfolioHoldings) {
+            if (h.getPortfolioId() == portfolioId) count++;
+        }
+        return count;
+    }
+
+    public double getTotalValueForPortfolio(long portfolioId) {
+        Map<String, CryptoCoin> marketById = buildMarketByIdMap();
+        Map<String, CryptoCoin> marketBySymbol = buildMarketBySymbolMap();
+        double total = 0.0;
+        for (PortfolioHolding h : cachedPortfolioHoldings) {
+            if (portfolioId != Portfolio.ALL_PORTFOLIOS_ID && h.getPortfolioId() != portfolioId) continue;
+            CryptoCoin c = resolveMarketCoin(h, marketById, marketBySymbol);
+            double price = (c != null && c.getCurrentPrice() > 0) ? c.getCurrentPrice() : h.getAvgBuyPrice();
+            total += h.getQuantity() * price;
+        }
+        return total;
+    }
+
+    public double getRealizedPnlForCurrentSelection() {
+        double sum = 0.0;
+        for (PortfolioTransaction tx : cachedPortfolioTransactions) {
+            if (currentSelectedPortfolioId != Portfolio.ALL_PORTFOLIOS_ID
+                    && tx.getPortfolioId() != currentSelectedPortfolioId) {
+                continue;
+            }
+            if (tx.isSell()) {
+                sum += tx.getRealizedPnlUsd();
+            }
+        }
+        return sum;
+    }
+
     @Nullable
-    public PortfolioHolding findPortfolioHolding(@Nullable String coinId) {
+    public PortfolioHolding findPortfolioHolding(long portfolioId, @Nullable String coinId) {
         if (coinId == null || coinId.trim().isEmpty()) return null;
         String target = coinId.trim();
         for (PortfolioHolding h : cachedPortfolioHoldings) {
-            if (target.equals(h.getCoinId())) return h;
+            if (h.getPortfolioId() == portfolioId && target.equals(h.getCoinId())) {
+                return h;
+            }
         }
         return null;
+    }
+
+    @NonNull
+    public List<PortfolioHolding> findHoldingsAcrossPortfolios(@Nullable String coinId) {
+        List<PortfolioHolding> list = new ArrayList<>();
+        if (coinId == null || coinId.trim().isEmpty()) return list;
+        String target = coinId.trim();
+        for (PortfolioHolding h : cachedPortfolioHoldings) {
+            if (target.equals(h.getCoinId())) {
+                list.add(h);
+            }
+        }
+        return list;
     }
 
     public void syncPortfolioIfLoggedIn(boolean forceRefresh) {
@@ -853,13 +987,19 @@ public class SharedViewModel extends AndroidViewModel {
         }
 
         isPortfolioLoading.setValue(true);
-        portfolioRepository.fetchHoldings(new PortfolioRepository.FetchCallback() {
+        portfolioRepository.fetchAll(new PortfolioRepository.FullSyncCallback() {
             @Override
-            public void onSuccess(@NonNull List<PortfolioHolding> holdings) {
+            public void onSuccess(@NonNull PortfolioRepository.FullPortfolioSnapshot snapshot) {
                 isPortfolioLoading.setValue(false);
                 isPortfolioLoaded = true;
+                cachedPortfolios.clear();
+                cachedPortfolios.addAll(snapshot.portfolios);
                 cachedPortfolioHoldings.clear();
-                cachedPortfolioHoldings.addAll(holdings);
+                cachedPortfolioHoldings.addAll(snapshot.holdings);
+                cachedPortfolioTransactions.clear();
+                cachedPortfolioTransactions.addAll(snapshot.transactions);
+
+                ensureValidSelectedPortfolio();
                 publishPortfolioState();
                 fetchMissingWatchlistMarketData();
             }
@@ -879,75 +1019,412 @@ public class SharedViewModel extends AndroidViewModel {
         });
     }
 
-    public void cacheExternalMarketCoin(@Nullable CryptoCoin coin) {
-        if (coin != null && coin.getId() != null && !coin.getId().isEmpty()) {
-            extraWatchlistMarketCoins.put(coin.getId(), coin);
+    private void ensureValidSelectedPortfolio() {
+        if (cachedPortfolios.isEmpty()) {
+            currentSelectedPortfolioId = Portfolio.ALL_PORTFOLIOS_ID;
+            selectedPortfolioId.setValue(currentSelectedPortfolioId);
+            return;
         }
+        if (currentSelectedPortfolioId == Portfolio.ALL_PORTFOLIOS_ID) {
+            if (cachedPortfolios.size() == 1) {
+                currentSelectedPortfolioId = cachedPortfolios.get(0).getId();
+                selectedPortfolioId.setValue(currentSelectedPortfolioId);
+            }
+            return;
+        }
+        for (Portfolio p : cachedPortfolios) {
+            if (p.getId() == currentSelectedPortfolioId) return;
+        }
+        currentSelectedPortfolioId = cachedPortfolios.get(0).getId();
+        selectedPortfolioId.setValue(currentSelectedPortfolioId);
     }
 
-    public void savePortfolioHolding(@NonNull String coinId,
-                                     @NonNull String coinSymbol,
-                                     @NonNull String coinName,
-                                     @Nullable String coinImage,
-                                     double quantity,
-                                     double avgBuyPrice,
-                                     boolean isDirectUpdate,
-                                     @Nullable PortfolioActionCallback callback) {
-        String safeId = coinId.trim();
-        String safeSymbol = coinSymbol.trim().toUpperCase(Locale.US);
-        String safeName = coinName.trim().isEmpty() ? safeSymbol : coinName.trim();
-        String safeImage = coinImage != null ? coinImage.trim() : "";
-
-        if (safeId.isEmpty() || quantity <= 0 || avgBuyPrice < 0 || !authSessionManager.isLoggedIn()) {
-            if (callback != null) callback.onResult(false, "Dữ liệu không hợp lệ");
+    public void createPortfolio(@NonNull String name,
+                                @NonNull String description,
+                                @Nullable PortfolioActionCallback callback) {
+        String trimmed = name.trim();
+        if (trimmed.isEmpty() || !authSessionManager.isLoggedIn()) {
+            if (callback != null) callback.onResult(false, "Vui lòng nhập tên danh mục");
             return;
         }
-        if (!pendingPortfolioCoinIds.add(safeId)) {
-            return;
-        }
-
-        List<PortfolioHolding> snapshot = new ArrayList<>(cachedPortfolioHoldings);
-        PortfolioHolding existing = findPortfolioHolding(safeId);
-        PortfolioHolding updated = new PortfolioHolding(
-                safeId, safeSymbol, safeName, safeImage,
-                quantity, avgBuyPrice,
-                existing != null ? existing.getCreatedAt() : "",
-                ""
-        );
-
-        // Optimistic update
-        for (int i = cachedPortfolioHoldings.size() - 1; i >= 0; i--) {
-            if (safeId.equals(cachedPortfolioHoldings.get(i).getCoinId())) {
-                cachedPortfolioHoldings.remove(i);
-            }
-        }
-        cachedPortfolioHoldings.add(0, updated);
-        isPortfolioLoaded = true;
-        publishPortfolioState();
-
-        PortfolioRepository.MutationCallback repoCb = new PortfolioRepository.MutationCallback() {
+        boolean makeDefault = cachedPortfolios.isEmpty();
+        portfolioRepository.createPortfolio(trimmed, description, makeDefault, new PortfolioRepository.PortfolioCreatedCallback() {
             @Override
-            public void onSuccess() {
-                pendingPortfolioCoinIds.remove(safeId);
-                fetchMissingWatchlistMarketData();
-                if (callback != null) {
-                    String msg = (existing != null)
-                            ? ("Đã cập nhật " + safeSymbol + " trong Danh mục")
-                            : ("Đã thêm " + safeSymbol + " vào Danh mục");
-                    callback.onResult(true, msg);
-                }
+            public void onSuccess(@NonNull Portfolio created) {
+                cachedPortfolios.add(created);
+                currentSelectedPortfolioId = created.getId();
+                selectedPortfolioId.setValue(currentSelectedPortfolioId);
+                publishPortfolioState();
+                if (callback != null) callback.onResult(true, "Đã tạo danh mục \"" + created.getName() + "\"");
             }
 
             @Override
             public void onSessionExpired() {
-                pendingPortfolioCoinIds.remove(safeId);
                 handleWatchlistSessionExpired();
                 if (callback != null) callback.onResult(false, null);
             }
 
             @Override
             public void onError(@NonNull String message) {
-                pendingPortfolioCoinIds.remove(safeId);
+                if (callback != null) callback.onResult(false, message);
+            }
+        });
+    }
+
+    public void renamePortfolio(long portfolioId,
+                                @NonNull String newName,
+                                @NonNull String newDescription,
+                                @Nullable PortfolioActionCallback callback) {
+        String trimmed = newName.trim();
+        if (trimmed.isEmpty() || !authSessionManager.isLoggedIn()) {
+            if (callback != null) callback.onResult(false, "Tên danh mục không được để trống");
+            return;
+        }
+        List<Portfolio> snapshot = new ArrayList<>(cachedPortfolios);
+        for (int i = 0; i < cachedPortfolios.size(); i++) {
+            Portfolio old = cachedPortfolios.get(i);
+            if (old.getId() == portfolioId) {
+                cachedPortfolios.set(i, new Portfolio(
+                        old.getId(), trimmed, newDescription.trim(),
+                        old.isDefault(), old.getCreatedAt(), old.getUpdatedAt()
+                ));
+                break;
+            }
+        }
+        publishPortfolioState();
+
+        portfolioRepository.renamePortfolio(portfolioId, trimmed, newDescription, new PortfolioRepository.MutationCallback() {
+            @Override
+            public void onSuccess() {
+                if (callback != null) callback.onResult(true, "Đã cập nhật tên danh mục");
+            }
+
+            @Override
+            public void onSessionExpired() {
+                handleWatchlistSessionExpired();
+                if (callback != null) callback.onResult(false, null);
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                cachedPortfolios.clear();
+                cachedPortfolios.addAll(snapshot);
+                publishPortfolioState();
+                if (callback != null) callback.onResult(false, message);
+            }
+        });
+    }
+
+    public void deletePortfolio(long portfolioId, @Nullable PortfolioActionCallback callback) {
+        if (!authSessionManager.isLoggedIn()) return;
+        if (cachedPortfolios.size() <= 1) {
+            if (callback != null) callback.onResult(false, "Cần giữ lại ít nhất 1 danh mục");
+            return;
+        }
+
+        List<Portfolio> pSnap = new ArrayList<>(cachedPortfolios);
+        List<PortfolioHolding> hSnap = new ArrayList<>(cachedPortfolioHoldings);
+        List<PortfolioTransaction> tSnap = new ArrayList<>(cachedPortfolioTransactions);
+        long prevSelected = currentSelectedPortfolioId;
+
+        for (int i = cachedPortfolios.size() - 1; i >= 0; i--) {
+            if (cachedPortfolios.get(i).getId() == portfolioId) cachedPortfolios.remove(i);
+        }
+        for (int i = cachedPortfolioHoldings.size() - 1; i >= 0; i--) {
+            if (cachedPortfolioHoldings.get(i).getPortfolioId() == portfolioId) cachedPortfolioHoldings.remove(i);
+        }
+        for (int i = cachedPortfolioTransactions.size() - 1; i >= 0; i--) {
+            if (cachedPortfolioTransactions.get(i).getPortfolioId() == portfolioId) cachedPortfolioTransactions.remove(i);
+        }
+        ensureValidSelectedPortfolio();
+        publishPortfolioState();
+
+        portfolioRepository.deletePortfolio(portfolioId, new PortfolioRepository.MutationCallback() {
+            @Override
+            public void onSuccess() {
+                if (callback != null) callback.onResult(true, "Đã xóa danh mục");
+            }
+
+            @Override
+            public void onSessionExpired() {
+                handleWatchlistSessionExpired();
+                if (callback != null) callback.onResult(false, null);
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                cachedPortfolios.clear();
+                cachedPortfolios.addAll(pSnap);
+                cachedPortfolioHoldings.clear();
+                cachedPortfolioHoldings.addAll(hSnap);
+                cachedPortfolioTransactions.clear();
+                cachedPortfolioTransactions.addAll(tSnap);
+                currentSelectedPortfolioId = prevSelected;
+                selectedPortfolioId.setValue(currentSelectedPortfolioId);
+                publishPortfolioState();
+                if (callback != null) callback.onResult(false, message);
+            }
+        });
+    }
+
+    public void cacheExternalMarketCoin(@Nullable CryptoCoin coin) {
+        if (coin != null && coin.getId() != null && !coin.getId().isEmpty()) {
+            extraWatchlistMarketCoins.put(coin.getId(), coin);
+        }
+    }
+
+    /**
+     * Ghi nhận giao dịch MUA (tạo mới hoặc mua thêm tính giá vốn TB gia quyền) + lưu lịch sử BUY vào portfolio_transactions.
+     */
+    public void recordBuyTransaction(long portfolioId,
+                                     @NonNull String coinId,
+                                     @NonNull String coinSymbol,
+                                     @NonNull String coinName,
+                                     @Nullable String coinImage,
+                                     double addQuantity,
+                                     double buyPrice,
+                                     @Nullable String note,
+                                     @Nullable PortfolioActionCallback callback) {
+        String safeId = coinId.trim();
+        String safeSymbol = coinSymbol.trim().toUpperCase(Locale.US);
+        String safeName = coinName.trim().isEmpty() ? safeSymbol : coinName.trim();
+        String safeImage = coinImage != null ? coinImage.trim() : "";
+        String safeNote = note != null ? note.trim() : "";
+
+        if (portfolioId <= 0 || safeId.isEmpty() || addQuantity <= 0 || buyPrice < 0 || !authSessionManager.isLoggedIn()) {
+            if (callback != null) callback.onResult(false, "Dữ liệu giao dịch không hợp lệ");
+            return;
+        }
+
+        String lockKey = portfolioId + ":" + safeId;
+        if (!pendingPortfolioCoinIds.add(lockKey)) return;
+
+        PortfolioHolding existing = findPortfolioHolding(portfolioId, safeId);
+        double newQty;
+        double newAvg;
+        if (existing == null) {
+            newQty = addQuantity;
+            newAvg = buyPrice;
+        } else {
+            newQty = existing.getQuantity() + addQuantity;
+            newAvg = ((existing.getQuantity() * existing.getAvgBuyPrice()) + (addQuantity * buyPrice)) / newQty;
+        }
+
+        PortfolioHolding resultingHolding = new PortfolioHolding(
+                portfolioId, safeId, safeSymbol, safeName, safeImage,
+                newQty, newAvg,
+                existing != null ? existing.getCreatedAt() : "",
+                ""
+        );
+
+        PortfolioTransaction tempTx = new PortfolioTransaction(
+                0L, portfolioId, safeId, safeSymbol, safeName, safeImage,
+                PortfolioTransaction.TYPE_BUY,
+                addQuantity, buyPrice, addQuantity * buyPrice, 0.0,
+                safeNote, ""
+        );
+
+        List<PortfolioHolding> hSnap = new ArrayList<>(cachedPortfolioHoldings);
+        List<PortfolioTransaction> tSnap = new ArrayList<>(cachedPortfolioTransactions);
+
+        replaceOrInsertCachedHolding(resultingHolding);
+        cachedPortfolioTransactions.add(0, tempTx);
+        isPortfolioLoaded = true;
+        publishPortfolioState();
+
+        portfolioRepository.recordTradeAndSyncHolding(
+                resultingHolding, false, existing != null, tempTx,
+                new PortfolioRepository.TransactionCreatedCallback() {
+                    @Override
+                    public void onSuccess(@NonNull PortfolioTransaction savedTx) {
+                        pendingPortfolioCoinIds.remove(lockKey);
+                        int idx = cachedPortfolioTransactions.indexOf(tempTx);
+                        if (idx >= 0) {
+                            cachedPortfolioTransactions.set(idx, savedTx);
+                        }
+                        publishPortfolioState();
+                        fetchMissingWatchlistMarketData();
+                        if (callback != null) {
+                            String msg = existing == null
+                                    ? ("Đã thêm " + safeSymbol + " vào danh mục")
+                                    : ("Đã mua thêm " + safeSymbol);
+                            callback.onResult(true, msg);
+                        }
+                    }
+
+                    @Override
+                    public void onSessionExpired() {
+                        pendingPortfolioCoinIds.remove(lockKey);
+                        handleWatchlistSessionExpired();
+                        if (callback != null) callback.onResult(false, null);
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message) {
+                        pendingPortfolioCoinIds.remove(lockKey);
+                        cachedPortfolioHoldings.clear();
+                        cachedPortfolioHoldings.addAll(hSnap);
+                        cachedPortfolioTransactions.clear();
+                        cachedPortfolioTransactions.addAll(tSnap);
+                        publishPortfolioState();
+                        if (callback != null) callback.onResult(false, message);
+                    }
+                }
+        );
+    }
+
+    /**
+     * Ghi nhận giao dịch BÁN: giảm số lượng (giữ nguyên giá vốn TB), tính Realized PnL, xóa holding nếu bán hết 100%,
+     * đồng thời lưu lịch sử SELL vào portfolio_transactions.
+     */
+    public void recordSellTransaction(long portfolioId,
+                                      @NonNull String coinId,
+                                      double sellQuantity,
+                                      double sellPrice,
+                                      @Nullable String note,
+                                      @Nullable PortfolioActionCallback callback) {
+        String safeId = coinId.trim();
+        String safeNote = note != null ? note.trim() : "";
+
+        if (portfolioId <= 0 || safeId.isEmpty() || sellQuantity <= 0 || sellPrice < 0 || !authSessionManager.isLoggedIn()) {
+            if (callback != null) callback.onResult(false, "Dữ liệu giao dịch bán không hợp lệ");
+            return;
+        }
+
+        PortfolioHolding existing = findPortfolioHolding(portfolioId, safeId);
+        if (existing == null) {
+            if (callback != null) callback.onResult(false, "Không tìm thấy tài sản trong danh mục");
+            return;
+        }
+        if (sellQuantity > existing.getQuantity() * 1.000001) {
+            if (callback != null) callback.onResult(false, "Số lượng bán vượt quá số lượng đang nắm giữ");
+            return;
+        }
+
+        String lockKey = portfolioId + ":" + safeId;
+        if (!pendingPortfolioCoinIds.add(lockKey)) return;
+
+        double actualSellQty = Math.min(sellQuantity, existing.getQuantity());
+        double remainingQty = existing.getQuantity() - actualSellQty;
+        boolean soldAll = remainingQty <= 1e-8;
+        double realizedPnl = actualSellQty * (sellPrice - existing.getAvgBuyPrice());
+
+        PortfolioHolding resultingHolding = new PortfolioHolding(
+                portfolioId, existing.getCoinId(), existing.getCoinSymbol(),
+                existing.getCoinName(), existing.getCoinImage(),
+                soldAll ? 0.0 : remainingQty,
+                existing.getAvgBuyPrice(),
+                existing.getCreatedAt(), ""
+        );
+
+        PortfolioTransaction tempTx = new PortfolioTransaction(
+                0L, portfolioId, existing.getCoinId(), existing.getCoinSymbol(),
+                existing.getCoinName(), existing.getCoinImage(),
+                PortfolioTransaction.TYPE_SELL,
+                actualSellQty, sellPrice, actualSellQty * sellPrice, realizedPnl,
+                safeNote, ""
+        );
+
+        List<PortfolioHolding> hSnap = new ArrayList<>(cachedPortfolioHoldings);
+        List<PortfolioTransaction> tSnap = new ArrayList<>(cachedPortfolioTransactions);
+
+        if (soldAll) {
+            removeCachedHolding(portfolioId, safeId);
+        } else {
+            replaceOrInsertCachedHolding(resultingHolding);
+        }
+        cachedPortfolioTransactions.add(0, tempTx);
+        publishPortfolioState();
+
+        portfolioRepository.recordTradeAndSyncHolding(
+                resultingHolding, soldAll, true, tempTx,
+                new PortfolioRepository.TransactionCreatedCallback() {
+                    @Override
+                    public void onSuccess(@NonNull PortfolioTransaction savedTx) {
+                        pendingPortfolioCoinIds.remove(lockKey);
+                        int idx = cachedPortfolioTransactions.indexOf(tempTx);
+                        if (idx >= 0) {
+                            cachedPortfolioTransactions.set(idx, savedTx);
+                        }
+                        publishPortfolioState();
+                        if (callback != null) {
+                            String pnlStr = PortfolioAdapter.formatSignedMoney(realizedPnl);
+                            callback.onResult(true, "Đã bán " + existing.getCoinSymbol() + " (Chốt lời/lỗ: " + pnlStr + ")");
+                        }
+                    }
+
+                    @Override
+                    public void onSessionExpired() {
+                        pendingPortfolioCoinIds.remove(lockKey);
+                        handleWatchlistSessionExpired();
+                        if (callback != null) callback.onResult(false, null);
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message) {
+                        pendingPortfolioCoinIds.remove(lockKey);
+                        cachedPortfolioHoldings.clear();
+                        cachedPortfolioHoldings.addAll(hSnap);
+                        cachedPortfolioTransactions.clear();
+                        cachedPortfolioTransactions.addAll(tSnap);
+                        publishPortfolioState();
+                        if (callback != null) callback.onResult(false, message);
+                    }
+                }
+        );
+    }
+
+    /**
+     * Chỉnh sửa trực tiếp số lượng & giá vốn trung bình của tài sản (không sinh thêm giao dịch giả).
+     */
+    public void updateHoldingDirect(long portfolioId,
+                                    @NonNull String coinId,
+                                    @NonNull String coinSymbol,
+                                    @NonNull String coinName,
+                                    @Nullable String coinImage,
+                                    double quantity,
+                                    double avgBuyPrice,
+                                    @Nullable PortfolioActionCallback callback) {
+        String safeId = coinId.trim();
+        String safeSymbol = coinSymbol.trim().toUpperCase(Locale.US);
+        String safeName = coinName.trim().isEmpty() ? safeSymbol : coinName.trim();
+        String safeImage = coinImage != null ? coinImage.trim() : "";
+
+        if (portfolioId <= 0 || safeId.isEmpty() || quantity <= 0 || avgBuyPrice < 0 || !authSessionManager.isLoggedIn()) {
+            if (callback != null) callback.onResult(false, "Dữ liệu không hợp lệ");
+            return;
+        }
+        String lockKey = portfolioId + ":" + safeId;
+        if (!pendingPortfolioCoinIds.add(lockKey)) return;
+
+        PortfolioHolding existing = findPortfolioHolding(portfolioId, safeId);
+        List<PortfolioHolding> snapshot = new ArrayList<>(cachedPortfolioHoldings);
+        PortfolioHolding updated = new PortfolioHolding(
+                portfolioId, safeId, safeSymbol, safeName, safeImage,
+                quantity, avgBuyPrice,
+                existing != null ? existing.getCreatedAt() : "", ""
+        );
+        replaceOrInsertCachedHolding(updated);
+        publishPortfolioState();
+
+        PortfolioRepository.MutationCallback cb = new PortfolioRepository.MutationCallback() {
+            @Override
+            public void onSuccess() {
+                pendingPortfolioCoinIds.remove(lockKey);
+                fetchMissingWatchlistMarketData();
+                if (callback != null) callback.onResult(true, "Đã cập nhật " + safeSymbol);
+            }
+
+            @Override
+            public void onSessionExpired() {
+                pendingPortfolioCoinIds.remove(lockKey);
+                handleWatchlistSessionExpired();
+                if (callback != null) callback.onResult(false, null);
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                pendingPortfolioCoinIds.remove(lockKey);
                 cachedPortfolioHoldings.clear();
                 cachedPortfolioHoldings.addAll(snapshot);
                 publishPortfolioState();
@@ -955,69 +1432,45 @@ public class SharedViewModel extends AndroidViewModel {
             }
         };
 
-        if (isDirectUpdate && existing != null) {
-            portfolioRepository.updateHolding(safeId, quantity, avgBuyPrice, repoCb);
+        if (existing != null) {
+            portfolioRepository.updateHolding(portfolioId, safeId, quantity, avgBuyPrice, cb);
         } else {
-            portfolioRepository.upsertHolding(updated, repoCb);
+            portfolioRepository.upsertHolding(updated, cb);
         }
     }
 
-    public void buyMorePortfolioHolding(@NonNull String coinId,
-                                        @NonNull String coinSymbol,
-                                        @NonNull String coinName,
-                                        @Nullable String coinImage,
-                                        double addQuantity,
-                                        double buyPrice,
-                                        @Nullable PortfolioActionCallback callback) {
-        if (addQuantity <= 0 || buyPrice < 0) {
-            if (callback != null) callback.onResult(false, "Số lượng và giá mua không hợp lệ");
-            return;
-        }
-        PortfolioHolding existing = findPortfolioHolding(coinId);
-        if (existing == null) {
-            savePortfolioHolding(coinId, coinSymbol, coinName, coinImage, addQuantity, buyPrice, false, callback);
-            return;
-        }
-        double newQty = existing.getQuantity() + addQuantity;
-        double newAvg = ((existing.getQuantity() * existing.getAvgBuyPrice()) + (addQuantity * buyPrice)) / newQty;
-        savePortfolioHolding(coinId, coinSymbol, coinName, coinImage, newQty, newAvg, true, callback);
-    }
-
-    public void deletePortfolioHolding(@NonNull String coinId,
+    public void deletePortfolioHolding(long portfolioId,
+                                       @NonNull String coinId,
                                        @NonNull String coinSymbol,
                                        @Nullable PortfolioActionCallback callback) {
         String safeId = coinId.trim();
         String safeSymbol = coinSymbol.trim().toUpperCase(Locale.US);
-        if (safeId.isEmpty() || !authSessionManager.isLoggedIn()) return;
-        if (!pendingPortfolioCoinIds.add(safeId)) return;
+        if (portfolioId <= 0 || safeId.isEmpty() || !authSessionManager.isLoggedIn()) return;
+
+        String lockKey = portfolioId + ":" + safeId;
+        if (!pendingPortfolioCoinIds.add(lockKey)) return;
 
         List<PortfolioHolding> snapshot = new ArrayList<>(cachedPortfolioHoldings);
-        for (int i = cachedPortfolioHoldings.size() - 1; i >= 0; i--) {
-            if (safeId.equals(cachedPortfolioHoldings.get(i).getCoinId())) {
-                cachedPortfolioHoldings.remove(i);
-            }
-        }
+        removeCachedHolding(portfolioId, safeId);
         publishPortfolioState();
 
-        portfolioRepository.deleteHolding(safeId, new PortfolioRepository.MutationCallback() {
+        portfolioRepository.deleteHolding(portfolioId, safeId, new PortfolioRepository.MutationCallback() {
             @Override
             public void onSuccess() {
-                pendingPortfolioCoinIds.remove(safeId);
-                if (callback != null) {
-                    callback.onResult(true, "Đã xóa " + safeSymbol + " khỏi Danh mục");
-                }
+                pendingPortfolioCoinIds.remove(lockKey);
+                if (callback != null) callback.onResult(true, "Đã xóa " + safeSymbol + " khỏi danh mục");
             }
 
             @Override
             public void onSessionExpired() {
-                pendingPortfolioCoinIds.remove(safeId);
+                pendingPortfolioCoinIds.remove(lockKey);
                 handleWatchlistSessionExpired();
                 if (callback != null) callback.onResult(false, null);
             }
 
             @Override
             public void onError(@NonNull String message) {
-                pendingPortfolioCoinIds.remove(safeId);
+                pendingPortfolioCoinIds.remove(lockKey);
                 cachedPortfolioHoldings.clear();
                 cachedPortfolioHoldings.addAll(snapshot);
                 publishPortfolioState();
@@ -1026,42 +1479,158 @@ public class SharedViewModel extends AndroidViewModel {
         });
     }
 
+    public void deletePortfolioTransaction(long txId, @Nullable PortfolioActionCallback callback) {
+        if (txId <= 0 || !authSessionManager.isLoggedIn()) return;
+        List<PortfolioTransaction> snapshot = new ArrayList<>(cachedPortfolioTransactions);
+        for (int i = cachedPortfolioTransactions.size() - 1; i >= 0; i--) {
+            if (cachedPortfolioTransactions.get(i).getId() == txId) {
+                cachedPortfolioTransactions.remove(i);
+            }
+        }
+        publishPortfolioState();
+
+        portfolioRepository.deleteTransaction(txId, new PortfolioRepository.MutationCallback() {
+            @Override
+            public void onSuccess() {
+                if (callback != null) callback.onResult(true, "Đã xóa bản ghi lịch sử giao dịch");
+            }
+
+            @Override
+            public void onSessionExpired() {
+                handleWatchlistSessionExpired();
+                if (callback != null) callback.onResult(false, null);
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                cachedPortfolioTransactions.clear();
+                cachedPortfolioTransactions.addAll(snapshot);
+                publishPortfolioState();
+                if (callback != null) callback.onResult(false, message);
+            }
+        });
+    }
+
+    private void replaceOrInsertCachedHolding(PortfolioHolding updated) {
+        removeCachedHolding(updated.getPortfolioId(), updated.getCoinId());
+        cachedPortfolioHoldings.add(0, updated);
+    }
+
+    private void removeCachedHolding(long portfolioId, String coinId) {
+        for (int i = cachedPortfolioHoldings.size() - 1; i >= 0; i--) {
+            PortfolioHolding h = cachedPortfolioHoldings.get(i);
+            if (h.getPortfolioId() == portfolioId && coinId.equals(h.getCoinId())) {
+                cachedPortfolioHoldings.remove(i);
+            }
+        }
+    }
+
     private void publishPortfolioState() {
-        portfolioHoldings.setValue(new ArrayList<>(cachedPortfolioHoldings));
+        portfolioList.setValue(new ArrayList<>(cachedPortfolios));
+        selectedPortfolioId.setValue(currentSelectedPortfolioId);
+
+        List<PortfolioHolding> visibleHoldings = getHoldingsForCurrentSelection();
+        portfolioHoldings.setValue(visibleHoldings);
+
+        List<PortfolioTransaction> visibleTx = new ArrayList<>();
+        for (PortfolioTransaction tx : cachedPortfolioTransactions) {
+            if (currentSelectedPortfolioId == Portfolio.ALL_PORTFOLIOS_ID
+                    || tx.getPortfolioId() == currentSelectedPortfolioId) {
+                visibleTx.add(tx);
+            }
+        }
+        portfolioTransactions.setValue(visibleTx);
+
         rebuildPortfolioAssets();
     }
 
+    private List<PortfolioHolding> getHoldingsForCurrentSelection() {
+        if (currentSelectedPortfolioId != Portfolio.ALL_PORTFOLIOS_ID) {
+            List<PortfolioHolding> filtered = new ArrayList<>();
+            for (PortfolioHolding h : cachedPortfolioHoldings) {
+                if (h.getPortfolioId() == currentSelectedPortfolioId) {
+                    filtered.add(h);
+                }
+            }
+            return filtered;
+        }
+
+        // Chế độ "Tất cả danh mục": gộp các coin trùng nhau theo số lượng cộng dồn + giá vốn TB gia quyền
+        Map<String, PortfolioHolding> mergedMap = new HashMap<>();
+        List<String> order = new ArrayList<>();
+        for (PortfolioHolding h : cachedPortfolioHoldings) {
+            PortfolioHolding prev = mergedMap.get(h.getCoinId());
+            if (prev == null) {
+                mergedMap.put(h.getCoinId(), new PortfolioHolding(
+                        Portfolio.ALL_PORTFOLIOS_ID,
+                        h.getCoinId(), h.getCoinSymbol(), h.getCoinName(), h.getCoinImage(),
+                        h.getQuantity(), h.getAvgBuyPrice(), h.getCreatedAt(), h.getUpdatedAt()
+                ));
+                order.add(h.getCoinId());
+            } else {
+                double sumQty = prev.getQuantity() + h.getQuantity();
+                double weightedAvg = sumQty > 0
+                        ? ((prev.getCostBasis() + h.getCostBasis()) / sumQty)
+                        : prev.getAvgBuyPrice();
+                String img = !prev.getCoinImage().isEmpty() ? prev.getCoinImage() : h.getCoinImage();
+                mergedMap.put(h.getCoinId(), new PortfolioHolding(
+                        Portfolio.ALL_PORTFOLIOS_ID,
+                        prev.getCoinId(), prev.getCoinSymbol(), prev.getCoinName(), img,
+                        sumQty, weightedAvg, prev.getCreatedAt(), prev.getUpdatedAt()
+                ));
+            }
+        }
+        List<PortfolioHolding> merged = new ArrayList<>(order.size());
+        for (String id : order) {
+            merged.add(mergedMap.get(id));
+        }
+        return merged;
+    }
+
+    private Map<String, CryptoCoin> buildMarketByIdMap() {
+        Map<String, CryptoCoin> map = new HashMap<>();
+        for (CryptoCoin c : accumulatedCoins) {
+            if (c.getId() != null) map.put(c.getId(), c);
+        }
+        return map;
+    }
+
+    private Map<String, CryptoCoin> buildMarketBySymbolMap() {
+        Map<String, CryptoCoin> map = new HashMap<>();
+        for (CryptoCoin c : accumulatedCoins) {
+            if (c.getSymbol() != null) {
+                String sym = c.getSymbol().toUpperCase(Locale.US);
+                if (!map.containsKey(sym)) map.put(sym, c);
+            }
+        }
+        return map;
+    }
+
+    @Nullable
+    private CryptoCoin resolveMarketCoin(PortfolioHolding h,
+                                         Map<String, CryptoCoin> marketById,
+                                         Map<String, CryptoCoin> marketBySymbol) {
+        CryptoCoin found = marketById.get(h.getCoinId());
+        if (found == null) found = extraWatchlistMarketCoins.get(h.getCoinId());
+        if (found == null) found = marketBySymbol.get(h.getCoinSymbol());
+        return found;
+    }
+
     private void rebuildPortfolioAssets() {
-        if (cachedPortfolioHoldings.isEmpty()) {
+        List<PortfolioHolding> visible = getHoldingsForCurrentSelection();
+        if (visible.isEmpty()) {
             portfolioAssets.setValue(new ArrayList<>());
             return;
         }
 
-        Map<String, CryptoCoin> marketById = new HashMap<>();
-        Map<String, CryptoCoin> marketBySymbol = new HashMap<>();
-        for (CryptoCoin c : accumulatedCoins) {
-            if (c.getId() != null) marketById.put(c.getId(), c);
-            if (c.getSymbol() != null) {
-                String sym = c.getSymbol().toUpperCase(Locale.US);
-                if (!marketBySymbol.containsKey(sym)) {
-                    marketBySymbol.put(sym, c);
-                }
-            }
+        Map<String, CryptoCoin> marketById = buildMarketByIdMap();
+        Map<String, CryptoCoin> marketBySymbol = buildMarketBySymbolMap();
+
+        List<PortfolioAsset> resolved = new ArrayList<>(visible.size());
+        for (PortfolioHolding h : visible) {
+            resolved.add(new PortfolioAsset(h, resolveMarketCoin(h, marketById, marketBySymbol)));
         }
 
-        List<PortfolioAsset> resolved = new ArrayList<>(cachedPortfolioHoldings.size());
-        for (PortfolioHolding h : cachedPortfolioHoldings) {
-            CryptoCoin found = marketById.get(h.getCoinId());
-            if (found == null) {
-                found = extraWatchlistMarketCoins.get(h.getCoinId());
-            }
-            if (found == null) {
-                found = marketBySymbol.get(h.getCoinSymbol());
-            }
-            resolved.add(new PortfolioAsset(h, found));
-        }
-
-        // Sắp xếp giảm dần theo giá trị hiện tại ($)
         java.util.Collections.sort(resolved, (a, b) -> Double.compare(b.getCurrentValue(), a.getCurrentValue()));
         portfolioAssets.setValue(resolved);
     }

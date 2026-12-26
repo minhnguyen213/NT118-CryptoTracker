@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -18,36 +19,51 @@ import androidx.annotation.Nullable;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * BottomSheet Thêm mới / Mua thêm (tính giá vốn trung bình gia quyền) / Chỉnh sửa trực tiếp / Xóa tài sản.
+ * BottomSheet Thêm mới (BUY) / Mua thêm (BUY tính giá vốn TB) / Bán (SELL tính Realized PnL) /
+ * Chỉnh sửa trực tiếp / Xóa tài sản, hỗ trợ nhập 2 chiều Số lượng <-> Tổng tiền (USD) và chọn Danh mục đích.
  */
 public class PortfolioEditDialog {
 
+    private static final int MODE_BUY_MORE = 0;
+    private static final int MODE_SELL = 1;
+    private static final int MODE_DIRECT_EDIT = 2;
+
     private static final int COLOR_SECONDARY = Color.parseColor("#7E8696");
+    private static final int COLOR_UP = Color.parseColor("#26B070");
+    private static final int COLOR_DOWN = Color.parseColor("#E23C59");
 
     public static void showForCoin(@NonNull Context context,
                                    @NonNull SharedViewModel sharedViewModel,
+                                   long targetPortfolioId,
                                    @NonNull String coinId,
                                    @NonNull String coinSymbol,
                                    @NonNull String coinName,
                                    @Nullable String coinImage,
                                    double currentMarketPrice,
                                    boolean defaultDirectEdit) {
-        PortfolioHolding existing = sharedViewModel.findPortfolioHolding(coinId);
-        showInternal(context, sharedViewModel, coinId, coinSymbol, coinName,
-                coinImage != null ? coinImage : "", currentMarketPrice, existing, defaultDirectEdit);
+        long resolvedPortfolioId = targetPortfolioId > 0
+                ? targetPortfolioId
+                : sharedViewModel.getTargetPortfolioIdForNewTrade();
+        if (resolvedPortfolioId <= 0) {
+            Toast.makeText(context, "Đang đồng bộ danh mục, vui lòng thử lại sau giây lát", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        showInternal(context, sharedViewModel, resolvedPortfolioId, coinId, coinSymbol, coinName,
+                coinImage != null ? coinImage : "", currentMarketPrice, defaultDirectEdit);
     }
 
     private static void showInternal(@NonNull Context context,
                                      @NonNull SharedViewModel sharedViewModel,
+                                     long initialPortfolioId,
                                      @NonNull String coinId,
                                      @NonNull String rawSymbol,
                                      @NonNull String rawName,
                                      @NonNull String coinImage,
                                      double currentMarketPrice,
-                                     @Nullable PortfolioHolding existing,
                                      boolean defaultDirectEdit) {
         String symbol = rawSymbol.trim().toUpperCase(Locale.US);
         String name = rawName.trim().isEmpty() ? symbol : rawName.trim();
@@ -63,20 +79,34 @@ public class PortfolioEditDialog {
         TextView tvMarketPrice = view.findViewById(R.id.tvEditCurrentMarketPrice);
         ImageView btnClose = view.findViewById(R.id.btnCloseEditDialog);
 
+        LinearLayout layoutTargetPortfolioChip = view.findViewById(R.id.layoutTargetPortfolioChip);
+        TextView tvTargetPortfolioName = view.findViewById(R.id.tvTargetPortfolioName);
+        ImageView ivTargetPortfolioChevron = view.findViewById(R.id.ivTargetPortfolioChevron);
+
         LinearLayout layoutModeToggle = view.findViewById(R.id.layoutEditModeToggle);
         TextView btnModeBuyMore = view.findViewById(R.id.btnModeBuyMore);
+        TextView btnModeSell = view.findViewById(R.id.btnModeSell);
         TextView btnModeDirectEdit = view.findViewById(R.id.btnModeDirectEdit);
         TextView tvExistingSummary = view.findViewById(R.id.tvExistingSummary);
 
         TextView tvQtyLabel = view.findViewById(R.id.tvQuantityLabel);
         EditText etQty = view.findViewById(R.id.etHoldingQuantity);
+        LinearLayout layoutSellPercentChips = view.findViewById(R.id.layoutSellPercentChips);
+        TextView chipSell25 = view.findViewById(R.id.chipSell25);
+        TextView chipSell50 = view.findViewById(R.id.chipSell50);
+        TextView chipSell75 = view.findViewById(R.id.chipSell75);
+        TextView chipSell100 = view.findViewById(R.id.chipSell100);
+
         TextView tvPriceLabel = view.findViewById(R.id.tvPriceLabel);
         TextView btnUseMarketPrice = view.findViewById(R.id.btnUseMarketPrice);
         EditText etPrice = view.findViewById(R.id.etHoldingPrice);
 
         TextView tvTotalCostLabel = view.findViewById(R.id.tvTotalCostLabel);
         EditText etTotalCost = view.findViewById(R.id.etHoldingTotalCost);
-        TextView tvPreviewWeightedHint = view.findViewById(R.id.tvPreviewWeightedHint);
+
+        LinearLayout layoutNoteSection = view.findViewById(R.id.layoutNoteSection);
+        EditText etNote = view.findViewById(R.id.etHoldingNote);
+        TextView tvPreviewHint = view.findViewById(R.id.tvPreviewWeightedHint);
 
         Button btnSave = view.findViewById(R.id.btnSaveHolding);
         Button btnDelete = view.findViewById(R.id.btnDeleteHolding);
@@ -88,44 +118,74 @@ public class PortfolioEditDialog {
                 : "Giá thị trường: --");
         btnUseMarketPrice.setVisibility(currentMarketPrice > 0 ? View.VISIBLE : View.GONE);
 
-        // Chế độ: true = Mua thêm (cộng dồn & tính giá TB gia quyền), false = Chỉnh sửa trực tiếp / Thêm mới
-        final boolean[] isBuyMoreMode = {existing != null && !defaultDirectEdit};
-        // Cờ chống vòng lặp vô hạn giữa 3 ô EditText (Số lượng <-> Giá mua <-> Tổng vốn)
+        final long[] activePortfolioId = {initialPortfolioId};
+        final PortfolioHolding[] activeExisting = {sharedViewModel.findPortfolioHolding(activePortfolioId[0], coinId)};
+        final int[] activeMode = {
+                (activeExisting[0] != null && defaultDirectEdit) ? MODE_DIRECT_EDIT : MODE_BUY_MORE
+        };
+
         final boolean[] isProgrammaticUpdate = {false};
-        // Ghi nhớ ô người dùng nhập gần nhất: true = Tổng vốn, false = Số lượng
         final boolean[] totalCostAsDriver = {false};
 
-        Runnable updateWeightedHint = () -> {
+        List<Portfolio> allPortfolios = sharedViewModel.getPortfolioList().getValue();
+        boolean canSwitchPortfolio = (allPortfolios != null && allPortfolios.size() > 1 && !defaultDirectEdit);
+        ivTargetPortfolioChevron.setVisibility(canSwitchPortfolio ? View.VISIBLE : View.GONE);
+
+        Runnable updateHint = () -> {
+            PortfolioHolding existing = activeExisting[0];
             double qty = parseDoubleSafe(etQty.getText().toString());
             double price = parseDoubleSafe(etPrice.getText().toString());
-            if (existing != null && isBuyMoreMode[0] && qty > 0 && price >= 0) {
+            if (existing != null && activeMode[0] == MODE_BUY_MORE && qty > 0 && price >= 0) {
                 double newQty = existing.getQuantity() + qty;
                 double newAvg = ((existing.getQuantity() * existing.getAvgBuyPrice()) + (qty * price)) / newQty;
-                tvPreviewWeightedHint.setVisibility(View.VISIBLE);
-                tvPreviewWeightedHint.setText(String.format(
+                tvPreviewHint.setVisibility(View.VISIBLE);
+                tvPreviewHint.setTextColor(COLOR_SECONDARY);
+                tvPreviewHint.setText(String.format(
                         Locale.US,
                         "Sau khi mua: %s %s  ·  Giá vốn TB mới: %s",
                         PortfolioAdapter.formatQuantity(newQty),
                         symbol,
                         PortfolioAdapter.formatPrice(newAvg)
                 ));
+            } else if (existing != null && activeMode[0] == MODE_SELL && qty > 0 && price >= 0) {
+                double sellQty = Math.min(qty, existing.getQuantity());
+                double realized = sellQty * (price - existing.getAvgBuyPrice());
+                double remain = Math.max(0.0, existing.getQuantity() - sellQty);
+                tvPreviewHint.setVisibility(View.VISIBLE);
+                tvPreviewHint.setTextColor(realized >= 0 ? COLOR_UP : COLOR_DOWN);
+                tvPreviewHint.setText(String.format(
+                        Locale.US,
+                        "Ước tính chốt lời/lỗ: %s  ·  Còn lại: %s %s",
+                        PortfolioAdapter.formatSignedMoney(realized),
+                        PortfolioAdapter.formatQuantity(remain),
+                        symbol
+                ));
             } else {
-                tvPreviewWeightedHint.setVisibility(View.GONE);
+                tvPreviewHint.setVisibility(View.GONE);
             }
         };
 
         Runnable applyModeUi = () -> {
+            activeExisting[0] = sharedViewModel.findPortfolioHolding(activePortfolioId[0], coinId);
+            PortfolioHolding existing = activeExisting[0];
+
+            tvTargetPortfolioName.setText("Danh mục: " + sharedViewModel.getPortfolioNameById(activePortfolioId[0]));
+
             isProgrammaticUpdate[0] = true;
             totalCostAsDriver[0] = false;
             try {
                 if (existing == null) {
                     layoutModeToggle.setVisibility(View.GONE);
                     tvExistingSummary.setVisibility(View.GONE);
+                    layoutSellPercentChips.setVisibility(View.GONE);
+                    layoutNoteSection.setVisibility(View.VISIBLE);
                     btnDelete.setVisibility(View.GONE);
-                    tvQtyLabel.setText("Số lượng (" + symbol + ")");
+
+                    tvQtyLabel.setText("Số lượng mua (" + symbol + ")");
                     tvPriceLabel.setText("Giá mua (USD)");
                     tvTotalCostLabel.setText("Tổng vốn đầu tư (USD)");
-                    btnSave.setText("Lưu vào danh mục");
+                    btnSave.setText("Lưu giao dịch mua");
+                    btnSave.setBackgroundResource(R.drawable.bg_btn_primary);
                     if (etPrice.getText().length() == 0 && currentMarketPrice > 0) {
                         etPrice.setText(formatPlainDecimal(currentMarketPrice, 8));
                     }
@@ -141,25 +201,41 @@ public class PortfolioEditDialog {
                             PortfolioAdapter.formatPrice(existing.getAvgBuyPrice())
                     ));
 
-                    boolean buyMore = isBuyMoreMode[0];
-                    btnModeBuyMore.setBackgroundResource(buyMore ? R.drawable.bg_pill_chip_active : 0);
-                    btnModeBuyMore.setTextColor(buyMore ? Color.WHITE : COLOR_SECONDARY);
-                    btnModeDirectEdit.setBackgroundResource(!buyMore ? R.drawable.bg_pill_chip_active : 0);
-                    btnModeDirectEdit.setTextColor(!buyMore ? Color.WHITE : COLOR_SECONDARY);
+                    int mode = activeMode[0];
+                    styleSegment(btnModeBuyMore, mode == MODE_BUY_MORE);
+                    styleSegment(btnModeSell, mode == MODE_SELL);
+                    styleSegment(btnModeDirectEdit, mode == MODE_DIRECT_EDIT);
 
-                    if (buyMore) {
+                    if (mode == MODE_BUY_MORE) {
+                        layoutSellPercentChips.setVisibility(View.GONE);
+                        layoutNoteSection.setVisibility(View.VISIBLE);
                         tvQtyLabel.setText("Số lượng mua thêm (" + symbol + ")");
                         tvPriceLabel.setText("Giá mua lần này (USD)");
                         tvTotalCostLabel.setText("Số tiền mua thêm (USD)");
                         btnSave.setText("Xác nhận mua thêm");
+                        btnSave.setBackgroundResource(R.drawable.bg_btn_primary);
+                        etQty.setText("");
+                        etPrice.setText(currentMarketPrice > 0 ? formatPlainDecimal(currentMarketPrice, 8) : "");
+                        etTotalCost.setText("");
+                    } else if (mode == MODE_SELL) {
+                        layoutSellPercentChips.setVisibility(View.VISIBLE);
+                        layoutNoteSection.setVisibility(View.VISIBLE);
+                        tvQtyLabel.setText("Số lượng bán (" + symbol + ")");
+                        tvPriceLabel.setText("Giá bán (USD)");
+                        tvTotalCostLabel.setText("Số tiền thu về (USD)");
+                        btnSave.setText("Xác nhận bán");
+                        btnSave.setBackgroundResource(R.drawable.bg_btn_primary);
                         etQty.setText("");
                         etPrice.setText(currentMarketPrice > 0 ? formatPlainDecimal(currentMarketPrice, 8) : "");
                         etTotalCost.setText("");
                     } else {
+                        layoutSellPercentChips.setVisibility(View.GONE);
+                        layoutNoteSection.setVisibility(View.GONE);
                         tvQtyLabel.setText("Tổng số lượng nắm giữ (" + symbol + ")");
                         tvPriceLabel.setText("Giá mua trung bình (USD)");
                         tvTotalCostLabel.setText("Tổng vốn đầu tư (USD)");
                         btnSave.setText("Lưu thay đổi");
+                        btnSave.setBackgroundResource(R.drawable.bg_btn_primary);
                         etQty.setText(formatPlainDecimal(existing.getQuantity(), 8));
                         etPrice.setText(formatPlainDecimal(existing.getAvgBuyPrice(), 8));
                         etTotalCost.setText(formatTotalUsdInput(existing.getCostBasis()));
@@ -168,24 +244,65 @@ public class PortfolioEditDialog {
             } finally {
                 isProgrammaticUpdate[0] = false;
             }
-            updateWeightedHint.run();
+            updateHint.run();
         };
+
+        if (canSwitchPortfolio) {
+            layoutTargetPortfolioChip.setOnClickListener(v -> {
+                PopupMenu popup = new PopupMenu(context, v);
+                for (int i = 0; i < allPortfolios.size(); i++) {
+                    popup.getMenu().add(0, i, i, allPortfolios.get(i).getName());
+                }
+                popup.setOnMenuItemClickListener(menuItem -> {
+                    Portfolio chosen = allPortfolios.get(menuItem.getItemId());
+                    activePortfolioId[0] = chosen.getId();
+                    activeMode[0] = MODE_BUY_MORE;
+                    applyModeUi.run();
+                    return true;
+                });
+                popup.show();
+            });
+        }
 
         btnClose.setOnClickListener(v -> dialog.dismiss());
 
         btnModeBuyMore.setOnClickListener(v -> {
-            if (!isBuyMoreMode[0]) {
-                isBuyMoreMode[0] = true;
+            if (activeMode[0] != MODE_BUY_MORE) {
+                activeMode[0] = MODE_BUY_MORE;
+                applyModeUi.run();
+            }
+        });
+
+        btnModeSell.setOnClickListener(v -> {
+            if (activeMode[0] != MODE_SELL) {
+                activeMode[0] = MODE_SELL;
                 applyModeUi.run();
             }
         });
 
         btnModeDirectEdit.setOnClickListener(v -> {
-            if (isBuyMoreMode[0]) {
-                isBuyMoreMode[0] = false;
+            if (activeMode[0] != MODE_DIRECT_EDIT) {
+                activeMode[0] = MODE_DIRECT_EDIT;
                 applyModeUi.run();
             }
         });
+
+        View.OnClickListener sellPctClick = v -> {
+            PortfolioHolding existing = activeExisting[0];
+            if (existing == null) return;
+            double ratio = 1.0;
+            int id = v.getId();
+            if (id == R.id.chipSell25) ratio = 0.25;
+            else if (id == R.id.chipSell50) ratio = 0.50;
+            else if (id == R.id.chipSell75) ratio = 0.75;
+            double sellQty = existing.getQuantity() * ratio;
+            etQty.setText(formatPlainDecimal(sellQty, 8));
+            etQty.setSelection(etQty.getText().length());
+        };
+        chipSell25.setOnClickListener(sellPctClick);
+        chipSell50.setOnClickListener(sellPctClick);
+        chipSell75.setOnClickListener(sellPctClick);
+        chipSell100.setOnClickListener(sellPctClick);
 
         btnUseMarketPrice.setOnClickListener(v -> {
             if (currentMarketPrice > 0) {
@@ -194,7 +311,7 @@ public class PortfolioEditDialog {
             }
         });
 
-        // 1. Gõ Số lượng -> tự cập nhật Tổng vốn = Số lượng * Giá mua
+        // 1. Gõ Số lượng -> tự cập nhật Tổng tiền
         etQty.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -216,11 +333,11 @@ public class PortfolioEditDialog {
                 } finally {
                     isProgrammaticUpdate[0] = false;
                 }
-                updateWeightedHint.run();
+                updateHint.run();
             }
         });
 
-        // 2. Gõ Tổng vốn (USD) -> tự tính ngược Số lượng = Tổng vốn / Giá mua (hoặc Giá mua nếu Giá mua đang = 0)
+        // 2. Gõ Tổng tiền (USD) -> tự tính ngược Số lượng
         etTotalCost.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -245,11 +362,11 @@ public class PortfolioEditDialog {
                 } finally {
                     isProgrammaticUpdate[0] = false;
                 }
-                updateWeightedHint.run();
+                updateHint.run();
             }
         });
 
-        // 3. Gõ Giá mua -> cập nhật Tổng vốn (nếu vừa nhập Số lượng) hoặc cập nhật Số lượng (nếu vừa nhập Tổng vốn)
+        // 3. Gõ Giá -> cập nhật theo ô driver gần nhất
         etPrice.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -264,40 +381,53 @@ public class PortfolioEditDialog {
                 isProgrammaticUpdate[0] = true;
                 try {
                     if (totalCostAsDriver[0] && totalCost > 0) {
-                        if (price > 0) {
-                            etQty.setText(formatPlainDecimal(totalCost / price, 8));
-                        }
+                        if (price > 0) etQty.setText(formatPlainDecimal(totalCost / price, 8));
                     } else if (qty > 0) {
-                        if (price > 0) {
-                            etTotalCost.setText(formatTotalUsdInput(qty * price));
-                        } else {
-                            etTotalCost.setText("");
-                        }
+                        if (price > 0) etTotalCost.setText(formatTotalUsdInput(qty * price));
+                        else etTotalCost.setText("");
                     }
                 } finally {
                     isProgrammaticUpdate[0] = false;
                 }
-                updateWeightedHint.run();
+                updateHint.run();
             }
         });
 
         btnSave.setOnClickListener(v -> {
+            PortfolioHolding existing = activeExisting[0];
             double qty = parseDoubleSafe(etQty.getText().toString());
             double price = parseDoubleSafe(etPrice.getText().toString());
+            String note = etNote.getText().toString().trim();
 
             if (qty <= 0) {
                 Toast.makeText(context, "Vui lòng nhập số lượng lớn hơn 0", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (price < 0 || etPrice.getText().toString().trim().isEmpty()) {
-                Toast.makeText(context, "Vui lòng nhập giá mua hợp lệ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, "Vui lòng nhập giá hợp lệ", Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            btnSave.setEnabled(false);
-            if (existing != null && isBuyMoreMode[0]) {
-                sharedViewModel.buyMorePortfolioHolding(
-                        coinId, symbol, name, coinImage, qty, price,
+            if (existing != null && activeMode[0] == MODE_SELL) {
+                if (qty > existing.getQuantity() * 1.000001) {
+                    Toast.makeText(context, "Số lượng bán không được vượt quá số lượng đang giữ", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                btnSave.setEnabled(false);
+                sharedViewModel.recordSellTransaction(
+                        activePortfolioId[0], coinId, qty, price, note,
+                        (success, message) -> {
+                            if (message != null && !message.isEmpty()) {
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
+                            }
+                            if (success) dialog.dismiss();
+                            else btnSave.setEnabled(true);
+                        }
+                );
+            } else if (existing != null && activeMode[0] == MODE_DIRECT_EDIT) {
+                btnSave.setEnabled(false);
+                sharedViewModel.updateHoldingDirect(
+                        activePortfolioId[0], coinId, symbol, name, coinImage, qty, price,
                         (success, message) -> {
                             if (message != null && !message.isEmpty()) {
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
@@ -307,9 +437,10 @@ public class PortfolioEditDialog {
                         }
                 );
             } else {
-                sharedViewModel.savePortfolioHolding(
-                        coinId, symbol, name, coinImage, qty, price,
-                        existing != null,
+                // Thêm mới hoặc Mua thêm -> ghi giao dịch BUY + cập nhật holdings
+                btnSave.setEnabled(false);
+                sharedViewModel.recordBuyTransaction(
+                        activePortfolioId[0], coinId, symbol, name, coinImage, qty, price, note,
                         (success, message) -> {
                             if (message != null && !message.isEmpty()) {
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
@@ -322,14 +453,16 @@ public class PortfolioEditDialog {
         });
 
         btnDelete.setOnClickListener(v -> {
+            PortfolioHolding existing = activeExisting[0];
             if (existing == null) return;
             new AlertDialog.Builder(context)
                     .setTitle("Xóa " + symbol + " khỏi danh mục?")
-                    .setMessage("Thao tác này sẽ xóa toàn bộ vị thế " + symbol + " đã lưu khỏi tài khoản của bạn.")
+                    .setMessage("Thao tác này sẽ xóa toàn bộ vị thế " + symbol + " khỏi danh mục \""
+                            + sharedViewModel.getPortfolioNameById(activePortfolioId[0]) + "\".")
                     .setNegativeButton("Hủy", null)
                     .setPositiveButton("Xóa", (d, which) -> {
                         btnDelete.setEnabled(false);
-                        sharedViewModel.deletePortfolioHolding(coinId, symbol, (success, message) -> {
+                        sharedViewModel.deletePortfolioHolding(activePortfolioId[0], coinId, symbol, (success, message) -> {
                             if (message != null && !message.isEmpty()) {
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
                             }
@@ -344,6 +477,11 @@ public class PortfolioEditDialog {
         dialog.show();
     }
 
+    private static void styleSegment(TextView tv, boolean active) {
+        tv.setBackgroundResource(active ? R.drawable.bg_pill_chip_active : 0);
+        tv.setTextColor(active ? Color.WHITE : COLOR_SECONDARY);
+    }
+
     private static double parseDoubleSafe(String raw) {
         if (raw == null) return 0.0;
         String clean = raw.trim().replace(",", ".");
@@ -356,10 +494,6 @@ public class PortfolioEditDialog {
         }
     }
 
-    /**
-     * Chuyển double sang chuỗi thập phân phẳng, làm tròn sạch tối đa maxScale chữ số thập phân
-     * (không bao giờ hiện ký hiệu khoa học 2.8E-4 trong EditText).
-     */
     private static String formatPlainDecimal(double val, int maxScale) {
         if (val <= 0 || Double.isNaN(val) || Double.isInfinite(val)) return "";
         return BigDecimal.valueOf(val)
