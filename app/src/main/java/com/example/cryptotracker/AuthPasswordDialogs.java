@@ -2,6 +2,7 @@ package com.example.cryptotracker;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.method.HideReturnsTransformationMethod;
@@ -12,11 +13,11 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import org.json.JSONObject;
 import java.io.IOException;
@@ -29,15 +30,18 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 /**
- * Tiện ích Auth dùng chung cho ProfileFragment & RegisterFragment:
+ * Tiện ích Auth thống nhất chuẩn Coinglass:
  * - Bật/tắt xem mật khẩu đồng nhất (giữ nguyên con trỏ & font chữ)
- * - Đổi mật khẩu (xác thực lại mật khẩu hiện tại -> PUT /auth/v1/user)
- * - Quên mật khẩu qua mã xác nhận OTP trong email (POST /auth/v1/recover -> /auth/v1/verify -> PUT /auth/v1/user)
+ * - Một luồng duy nhất cho cả "Đổi mật khẩu" (khi đã đăng nhập, gồm cả tài khoản Google)
+ *   và "Quên mật khẩu" (khi chưa đăng nhập) thông qua Email OTP:
+ *   POST /auth/v1/recover -> POST /auth/v1/verify (type=recovery) -> PUT /auth/v1/user
  */
 public final class AuthPasswordDialogs {
 
     private static final MediaType JSON_MEDIA_TYPE =
             MediaType.parse("application/json; charset=utf-8");
+
+    private static final long OTP_COOLDOWN_MS = 60_000L;
 
     public interface OnPasswordResetListener {
         void onPasswordResetSuccess(@NonNull String email);
@@ -68,8 +72,9 @@ public final class AuthPasswordDialogs {
         });
     }
 
-    // ==================== 1. ĐỔI MẬT KHẨU (KHI ĐÃ ĐĂNG NHẬP) ====================
-
+    /**
+     * Mở form "Đổi mật khẩu" (từ Profile khi đã đăng nhập — tương thích cả user Email lẫn user Google).
+     */
     public static void showChangePasswordDialog(@NonNull Context context,
                                                 @NonNull AuthSessionManager sessionManager) {
         String userEmail = sessionManager.getUserEmail();
@@ -77,244 +82,110 @@ public final class AuthPasswordDialogs {
             Toast.makeText(context, "Vui lòng đăng nhập lại để đổi mật khẩu", Toast.LENGTH_SHORT).show();
             return;
         }
-
-        BottomSheetDialog dialog = new BottomSheetDialog(context);
-        View view = LayoutInflater.from(context).inflate(R.layout.dialog_change_password, null);
-        dialog.setContentView(view);
-
-        ImageView btnClose = view.findViewById(R.id.btnCloseChangePassword);
-        TextView tvAccount = view.findViewById(R.id.tvChangePassAccount);
-        EditText etCurrent = view.findViewById(R.id.etCurrentPassword);
-        EditText etNew = view.findViewById(R.id.etNewPassword);
-        EditText etConfirm = view.findViewById(R.id.etConfirmNewPassword);
-        ImageView btnToggleCurrent = view.findViewById(R.id.btnToggleCurrentPass);
-        ImageView btnToggleNew = view.findViewById(R.id.btnToggleNewPass);
-        ImageView btnToggleConfirm = view.findViewById(R.id.btnToggleConfirmNewPass);
-        Button btnSubmit = view.findViewById(R.id.btnSubmitChangePassword);
-
-        tvAccount.setText("Tài khoản: " + userEmail);
-        setupPasswordToggle(etCurrent, btnToggleCurrent);
-        setupPasswordToggle(etNew, btnToggleNew);
-        setupPasswordToggle(etConfirm, btnToggleConfirm);
-        btnClose.setOnClickListener(v -> dialog.dismiss());
-
-        Handler mainHandler = new Handler(Looper.getMainLooper());
-        OkHttpClient client = RetrofitClient.getSharedHttpClient();
-
-        btnSubmit.setOnClickListener(v -> {
-            String currentPass = etCurrent.getText().toString().trim();
-            String newPass = etNew.getText().toString().trim();
-            String confirmPass = etConfirm.getText().toString().trim();
-
-            if (currentPass.isEmpty()) {
-                Toast.makeText(context, "Vui lòng nhập mật khẩu hiện tại", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (newPass.length() < 6) {
-                Toast.makeText(context, "Mật khẩu mới phải có ít nhất 6 ký tự", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (!newPass.equals(confirmPass)) {
-                Toast.makeText(context, "Mật khẩu xác nhận không khớp", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (newPass.equals(currentPass)) {
-                Toast.makeText(context, "Mật khẩu mới phải khác mật khẩu hiện tại", Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            btnSubmit.setEnabled(false);
-            btnSubmit.setText("Đang xác thực...");
-
-            // Bước 1: Xác thực lại mật khẩu hiện tại & lấy access_token mới
-            try {
-                JSONObject authJson = new JSONObject();
-                authJson.put("email", userEmail);
-                authJson.put("password", currentPass);
-
-                RequestBody authBody = RequestBody.create(JSON_MEDIA_TYPE, authJson.toString());
-                Request authReq = new Request.Builder()
-                        .url(ApiConfig.SUPABASE_URL + "/auth/v1/token?grant_type=password")
-                        .addHeader("apikey", ApiConfig.SUPABASE_KEY)
-                        .addHeader("Authorization", "Bearer " + ApiConfig.SUPABASE_KEY)
-                        .post(authBody)
-                        .build();
-
-                client.newCall(authReq).enqueue(new Callback() {
-                    @Override
-                    public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                        mainHandler.post(() -> {
-                            if (!dialog.isShowing()) return;
-                            btnSubmit.setEnabled(true);
-                            btnSubmit.setText("Cập nhật mật khẩu");
-                            Toast.makeText(context, "Lỗi kết nối mạng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                        });
-                    }
-
-                    @Override
-                    public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                        String bodyStr = response.body() != null ? response.body().string() : "";
-                        if (!response.isSuccessful()) {
-                            mainHandler.post(() -> {
-                                if (!dialog.isShowing()) return;
-                                btnSubmit.setEnabled(true);
-                                btnSubmit.setText("Cập nhật mật khẩu");
-                                Toast.makeText(context, "Mật khẩu hiện tại không đúng", Toast.LENGTH_SHORT).show();
-                            });
-                            return;
-                        }
-
-                        try {
-                            JSONObject authRes = new JSONObject(bodyStr);
-                            String freshAccess = authRes.getString("access_token");
-                            String freshRefresh = authRes.optString("refresh_token", sessionManager.getRefreshToken());
-                            JSONObject userObj = authRes.optJSONObject("user");
-                            String userId = userObj != null ? userObj.optString("id", sessionManager.getUserId()) : sessionManager.getUserId();
-
-                            // Bước 2: Gọi PUT /auth/v1/user cập nhật mật khẩu mới
-                            JSONObject updateJson = new JSONObject();
-                            updateJson.put("password", newPass);
-                            RequestBody updateBody = RequestBody.create(JSON_MEDIA_TYPE, updateJson.toString());
-                            Request updateReq = new Request.Builder()
-                                    .url(ApiConfig.SUPABASE_URL + "/auth/v1/user")
-                                    .addHeader("apikey", ApiConfig.SUPABASE_KEY)
-                                    .addHeader("Authorization", "Bearer " + freshAccess)
-                                    .put(updateBody)
-                                    .build();
-
-                            client.newCall(updateReq).enqueue(new Callback() {
-                                @Override
-                                public void onFailure(@NonNull Call c, @NonNull IOException e) {
-                                    mainHandler.post(() -> {
-                                        if (!dialog.isShowing()) return;
-                                        btnSubmit.setEnabled(true);
-                                        btnSubmit.setText("Cập nhật mật khẩu");
-                                        Toast.makeText(context, "Lỗi kết nối khi đổi mật khẩu", Toast.LENGTH_SHORT).show();
-                                    });
-                                }
-
-                                @Override
-                                public void onResponse(@NonNull Call c, @NonNull Response updateRes) throws IOException {
-                                    String updateBodyStr = updateRes.body() != null ? updateRes.body().string() : "";
-                                    if (updateRes.isSuccessful()) {
-                                        sessionManager.saveSession(freshAccess, freshRefresh, userEmail, userId);
-                                        mainHandler.post(() -> {
-                                            if (!dialog.isShowing()) return;
-                                            Toast.makeText(context, "Đổi mật khẩu thành công!", Toast.LENGTH_SHORT).show();
-                                            dialog.dismiss();
-                                        });
-                                    } else {
-                                        String err = parseAuthError(updateBodyStr, "Không thể đổi mật khẩu (HTTP " + updateRes.code() + ")");
-                                        mainHandler.post(() -> {
-                                            if (!dialog.isShowing()) return;
-                                            btnSubmit.setEnabled(true);
-                                            btnSubmit.setText("Cập nhật mật khẩu");
-                                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show();
-                                        });
-                                    }
-                                }
-                            });
-                        } catch (Exception e) {
-                            mainHandler.post(() -> {
-                                if (!dialog.isShowing()) return;
-                                btnSubmit.setEnabled(true);
-                                btnSubmit.setText("Cập nhật mật khẩu");
-                                Toast.makeText(context, "Lỗi xử lý dữ liệu máy chủ", Toast.LENGTH_SHORT).show();
-                            });
-                        }
-                    }
-                });
-            } catch (Exception e) {
-                btnSubmit.setEnabled(true);
-                btnSubmit.setText("Cập nhật mật khẩu");
-                Toast.makeText(context, "Lỗi tạo yêu cầu: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        dialog.show();
+        showEmailOtpPasswordDialog(
+                context,
+                "Đổi mật khẩu",
+                "Nhận mã xác minh gửi về email của bạn để đặt mật khẩu mới (hỗ trợ cả tài khoản Google).",
+                userEmail.trim(),
+                true,
+                sessionManager,
+                null
+        );
     }
 
-    // ==================== 2. QUÊN MẬT KHẨU (OTP QUA EMAIL) ====================
-
+    /**
+     * Mở form "Quên mật khẩu" (từ màn hình Đăng nhập khi chưa đăng nhập).
+     */
     public static void showForgotPasswordDialog(@NonNull Context context,
                                                 @Nullable String prefillEmail,
                                                 @Nullable OnPasswordResetListener listener) {
+        showEmailOtpPasswordDialog(
+                context,
+                "Quên mật khẩu",
+                "Nhập địa chỉ email đã đăng ký để nhận mã xác minh và đặt lại mật khẩu mới.",
+                prefillEmail != null ? prefillEmail.trim() : "",
+                false,
+                null,
+                listener
+        );
+    }
+
+    private static void showEmailOtpPasswordDialog(@NonNull Context context,
+                                                   @NonNull String title,
+                                                   @NonNull String subtitle,
+                                                   @NonNull String initialEmail,
+                                                   boolean lockEmail,
+                                                   @Nullable AuthSessionManager loggedInSessionManager,
+                                                   @Nullable OnPasswordResetListener listener) {
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         View view = LayoutInflater.from(context).inflate(R.layout.dialog_forgot_password, null);
         dialog.setContentView(view);
 
-        ImageView btnClose = view.findViewById(R.id.btnCloseForgotDialog);
-        TextView tvSubtitle = view.findViewById(R.id.tvForgotSubtitle);
-        LinearLayout layoutStep1 = view.findViewById(R.id.layoutForgotStep1);
-        LinearLayout layoutStep2 = view.findViewById(R.id.layoutForgotStep2);
+        TextView tvTitle = view.findViewById(R.id.tvResetTitle);
+        TextView tvSubtitle = view.findViewById(R.id.tvResetSubtitle);
+        ImageView btnClose = view.findViewById(R.id.btnCloseResetDialog);
+        EditText etEmail = view.findViewById(R.id.etResetEmail);
+        EditText etOtp = view.findViewById(R.id.etResetOtp);
+        TextView btnGetOtp = view.findViewById(R.id.btnGetResetOtp);
+        EditText etNewPass = view.findViewById(R.id.etResetNewPass);
+        EditText etConfirmPass = view.findViewById(R.id.etResetConfirmPass);
+        ImageView btnToggleNew = view.findViewById(R.id.btnToggleResetNewPass);
+        ImageView btnToggleConfirm = view.findViewById(R.id.btnToggleResetConfirmPass);
+        Button btnSubmit = view.findViewById(R.id.btnSubmitResetPassword);
 
-        EditText etEmail = view.findViewById(R.id.etForgotEmail);
-        Button btnSendOtp = view.findViewById(R.id.btnSendRecoveryOtp);
-        TextView btnJumpToOtp = view.findViewById(R.id.btnJumpToOtpStep);
-
-        TextView tvStep2Email = view.findViewById(R.id.tvForgotStep2Email);
-        EditText etOtp = view.findViewById(R.id.etForgotOtp);
-        EditText etNewPass = view.findViewById(R.id.etForgotNewPass);
-        EditText etConfirmPass = view.findViewById(R.id.etForgotConfirmPass);
-        ImageView btnToggleNew = view.findViewById(R.id.btnToggleForgotNewPass);
-        ImageView btnToggleConfirm = view.findViewById(R.id.btnToggleForgotConfirmPass);
-        Button btnConfirmReset = view.findViewById(R.id.btnConfirmResetPassword);
-        TextView btnBackToEmail = view.findViewById(R.id.btnBackToEmailStep);
-
-        if (prefillEmail != null && !prefillEmail.trim().isEmpty()) {
-            etEmail.setText(prefillEmail.trim());
-            etEmail.setSelection(etEmail.getText().length());
+        tvTitle.setText(title);
+        tvSubtitle.setText(subtitle);
+        if (!initialEmail.isEmpty()) {
+            etEmail.setText(initialEmail);
+        }
+        if (lockEmail) {
+            etEmail.setEnabled(false);
+            etEmail.setFocusable(false);
+            etEmail.setTextColor(ContextCompat.getColor(context, R.color.cg_text_secondary));
         }
 
         setupPasswordToggle(etNewPass, btnToggleNew);
         setupPasswordToggle(etConfirmPass, btnToggleConfirm);
         btnClose.setOnClickListener(v -> dialog.dismiss());
 
-        final String[] recoveryEmail = {prefillEmail != null ? prefillEmail.trim() : ""};
         Handler mainHandler = new Handler(Looper.getMainLooper());
         OkHttpClient client = RetrofitClient.getSharedHttpClient();
+        final Call[] activeOtpCall = {null};
+        final Call[] activeSubmitCall = {null};
+        final CountDownTimer[] cooldownTimer = {null};
 
-        Runnable showStep2 = () -> {
-            tvStep2Email.setText("Email: " + recoveryEmail[0]);
-            tvSubtitle.setText("Nhập mã xác nhận đã gửi về hộp thư của bạn và đặt mật khẩu mới.");
-            layoutStep1.setVisibility(View.GONE);
-            layoutStep2.setVisibility(View.VISIBLE);
-            etOtp.requestFocus();
-        };
-
-        Runnable showStep1 = () -> {
-            tvSubtitle.setText("Nhập email tài khoản của bạn để nhận mã xác nhận khôi phục mật khẩu.");
-            layoutStep2.setVisibility(View.GONE);
-            layoutStep1.setVisibility(View.VISIBLE);
-        };
-
-        btnJumpToOtp.setOnClickListener(v -> {
-            String email = etEmail.getText().toString().trim();
-            if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                Toast.makeText(context, "Vui lòng nhập Email trước khi nhập mã", Toast.LENGTH_SHORT).show();
-                return;
+        dialog.setOnDismissListener(d -> {
+            if (activeOtpCall[0] != null) {
+                activeOtpCall[0].cancel();
+                activeOtpCall[0] = null;
             }
-            recoveryEmail[0] = email;
-            showStep2.run();
+            if (activeSubmitCall[0] != null) {
+                activeSubmitCall[0].cancel();
+                activeSubmitCall[0] = null;
+            }
+            if (cooldownTimer[0] != null) {
+                cooldownTimer[0].cancel();
+                cooldownTimer[0] = null;
+            }
         });
 
-        btnBackToEmail.setOnClickListener(v -> showStep1.run());
-
-        // BƯỚC 1: Gửi email chứa mã xác nhận khôi phục (/auth/v1/recover)
-        btnSendOtp.setOnClickListener(v -> {
+        // 1. Nút nội tuyến "Nhận mã xác minh" -> POST /auth/v1/recover
+        btnGetOtp.setOnClickListener(v -> {
             String email = etEmail.getText().toString().trim();
             if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                Toast.makeText(context, "Vui lòng nhập Email hợp lệ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, "Vui lòng nhập địa chỉ email hợp lệ", Toast.LENGTH_SHORT).show();
                 return;
             }
-            recoveryEmail[0] = email;
-            btnSendOtp.setEnabled(false);
-            btnSendOtp.setText("Đang gửi mã...");
+
+            btnGetOtp.setEnabled(false);
+            btnGetOtp.setText("Đang gửi...");
+            btnGetOtp.setTextColor(ContextCompat.getColor(context, R.color.cg_text_secondary));
 
             try {
-                JSONObject json = new JSONObject();
-                json.put("email", email);
-                RequestBody body = RequestBody.create(JSON_MEDIA_TYPE, json.toString());
+                JSONObject recoverJson = new JSONObject();
+                recoverJson.put("email", email);
+
+                RequestBody body = RequestBody.create(JSON_MEDIA_TYPE, recoverJson.toString());
                 Request req = new Request.Builder()
                         .url(ApiConfig.SUPABASE_URL + "/auth/v1/recover")
                         .addHeader("apikey", ApiConfig.SUPABASE_KEY)
@@ -322,51 +193,58 @@ public final class AuthPasswordDialogs {
                         .post(body)
                         .build();
 
-                client.newCall(req).enqueue(new Callback() {
+                if (activeOtpCall[0] != null) activeOtpCall[0].cancel();
+                activeOtpCall[0] = client.newCall(req);
+                activeOtpCall[0].enqueue(new Callback() {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                        if (call.isCanceled()) return;
                         mainHandler.post(() -> {
                             if (!dialog.isShowing()) return;
-                            btnSendOtp.setEnabled(true);
-                            btnSendOtp.setText("Gửi mã xác nhận");
-                            Toast.makeText(context, "Lỗi kết nối mạng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                            restoreGetOtpButton(context, btnGetOtp);
+                            Toast.makeText(context, "Lỗi mạng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                         });
                     }
 
                     @Override
                     public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                        String bodyStr = response.body() != null ? response.body().string() : "";
-                        int code = response.code();
+                        if (call.isCanceled()) return;
+                        String resStr = response.body() != null ? response.body().string() : "";
                         mainHandler.post(() -> {
                             if (!dialog.isShowing()) return;
-                            btnSendOtp.setEnabled(true);
-                            btnSendOtp.setText("Gửi mã xác nhận");
                             if (response.isSuccessful()) {
-                                Toast.makeText(context, "Đã gửi mã xác nhận! Vui lòng kiểm tra hộp thư.", Toast.LENGTH_LONG).show();
-                                showStep2.run();
-                            } else if (code == 429) {
-                                Toast.makeText(context, "Đã vượt giới hạn gửi email của Supabase, vui lòng thử lại sau.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(context,
+                                        "Đã gửi mã xác minh về " + email + ". Kiểm tra hộp thư (hoặc Spam).",
+                                        Toast.LENGTH_LONG).show();
+                                etOtp.requestFocus();
+                                startOtpCooldown(context, btnGetOtp, cooldownTimer);
                             } else {
-                                Toast.makeText(context, parseAuthError(bodyStr, "Không thể gửi mã xác nhận (HTTP " + code + ")"), Toast.LENGTH_LONG).show();
+                                restoreGetOtpButton(context, btnGetOtp);
+                                String msg = parseSupabaseError(resStr, "Không thể gửi mã (HTTP " + response.code() + ")");
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
                             }
                         });
                     }
                 });
             } catch (Exception e) {
-                btnSendOtp.setEnabled(true);
-                btnSendOtp.setText("Gửi mã xác nhận");
-                Toast.makeText(context, "Lỗi tạo yêu cầu", Toast.LENGTH_SHORT).show();
+                restoreGetOtpButton(context, btnGetOtp);
+                Toast.makeText(context, "Lỗi gửi yêu cầu: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
 
-        // BƯỚC 2: Xác thực OTP (/auth/v1/verify) -> Cập nhật mật khẩu mới (PUT /auth/v1/user)
-        btnConfirmReset.setOnClickListener(v -> {
+        // 2. Nút "Đặt lại" -> POST /auth/v1/verify (type=recovery) -> PUT /auth/v1/user
+        btnSubmit.setOnClickListener(v -> {
+            String email = etEmail.getText().toString().trim();
             String otp = etOtp.getText().toString().trim();
             String newPass = etNewPass.getText().toString().trim();
             String confirmPass = etConfirmPass.getText().toString().trim();
 
-            if (otp.length() < 6) {
-                Toast.makeText(context, "Vui lòng nhập đầy đủ mã xác nhận từ email", Toast.LENGTH_SHORT).show();
+            if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                Toast.makeText(context, "Vui lòng nhập địa chỉ email hợp lệ", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (otp.isEmpty()) {
+                Toast.makeText(context, "Vui lòng nhập mã xác minh từ email", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (newPass.length() < 6) {
@@ -378,12 +256,12 @@ public final class AuthPasswordDialogs {
                 return;
             }
 
-            btnConfirmReset.setEnabled(false);
-            btnConfirmReset.setText("Đang xác thực mã...");
+            btnSubmit.setEnabled(false);
+            btnSubmit.setText("Đang xác minh...");
 
             try {
                 JSONObject verifyJson = new JSONObject();
-                verifyJson.put("email", recoveryEmail[0]);
+                verifyJson.put("email", email);
                 verifyJson.put("token", otp);
                 verifyJson.put("type", "recovery");
 
@@ -395,116 +273,225 @@ public final class AuthPasswordDialogs {
                         .post(verifyBody)
                         .build();
 
-                client.newCall(verifyReq).enqueue(new Callback() {
+                if (activeSubmitCall[0] != null) activeSubmitCall[0].cancel();
+                activeSubmitCall[0] = client.newCall(verifyReq);
+                activeSubmitCall[0].enqueue(new Callback() {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                        if (call.isCanceled()) return;
                         mainHandler.post(() -> {
                             if (!dialog.isShowing()) return;
-                            btnConfirmReset.setEnabled(true);
-                            btnConfirmReset.setText("Đặt lại mật khẩu");
-                            Toast.makeText(context, "Lỗi kết nối mạng", Toast.LENGTH_SHORT).show();
+                            btnSubmit.setEnabled(true);
+                            btnSubmit.setText("Đặt lại");
+                            Toast.makeText(context, "Lỗi mạng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                         });
                     }
 
                     @Override
-                    public void onResponse(@NonNull Call call, @NonNull Response verifyRes) throws IOException {
-                        String verifyStr = verifyRes.body() != null ? verifyRes.body().string() : "";
-                        if (!verifyRes.isSuccessful()) {
-                            String err = parseAuthError(verifyStr, "Mã xác nhận không đúng hoặc đã hết hạn");
+                    public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                        if (call.isCanceled()) return;
+                        String verifyRes = response.body() != null ? response.body().string() : "";
+                        if (!response.isSuccessful() || verifyRes.isEmpty()) {
+                            String msg = parseSupabaseError(verifyRes, "Mã xác minh không đúng hoặc đã hết hạn");
                             mainHandler.post(() -> {
                                 if (!dialog.isShowing()) return;
-                                btnConfirmReset.setEnabled(true);
-                                btnConfirmReset.setText("Đặt lại mật khẩu");
-                                Toast.makeText(context, err, Toast.LENGTH_LONG).show();
+                                btnSubmit.setEnabled(true);
+                                btnSubmit.setText("Đặt lại");
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
                             });
                             return;
                         }
 
+                        String recoveryAccessToken;
+                        String recoveryRefreshToken;
+                        String resolvedEmail = email;
+                        String resolvedUserId = "";
                         try {
-                            JSONObject resObj = new JSONObject(verifyStr);
-                            String recoveryToken = resObj.optString("access_token", "");
-                            if (recoveryToken.isEmpty()) {
-                                mainHandler.post(() -> {
-                                    if (!dialog.isShowing()) return;
-                                    btnConfirmReset.setEnabled(true);
-                                    btnConfirmReset.setText("Đặt lại mật khẩu");
-                                    Toast.makeText(context, "Không lấy được phiên khôi phục từ máy chủ", Toast.LENGTH_SHORT).show();
-                                });
-                                return;
+                            JSONObject json = new JSONObject(verifyRes);
+                            recoveryAccessToken = json.optString("access_token", "");
+                            recoveryRefreshToken = json.optString("refresh_token", "");
+                            JSONObject userObj = json.optJSONObject("user");
+                            if (userObj != null) {
+                                String uEmail = userObj.optString("email", "");
+                                String uId = userObj.optString("id", "");
+                                if (!uEmail.isEmpty()) resolvedEmail = uEmail;
+                                if (!uId.isEmpty()) resolvedUserId = uId;
                             }
-
-                            JSONObject updateJson = new JSONObject();
-                            updateJson.put("password", newPass);
-                            RequestBody updateBody = RequestBody.create(JSON_MEDIA_TYPE, updateJson.toString());
-                            Request updateReq = new Request.Builder()
-                                    .url(ApiConfig.SUPABASE_URL + "/auth/v1/user")
-                                    .addHeader("apikey", ApiConfig.SUPABASE_KEY)
-                                    .addHeader("Authorization", "Bearer " + recoveryToken)
-                                    .put(updateBody)
-                                    .build();
-
-                            client.newCall(updateReq).enqueue(new Callback() {
-                                @Override
-                                public void onFailure(@NonNull Call c, @NonNull IOException e) {
-                                    mainHandler.post(() -> {
-                                        if (!dialog.isShowing()) return;
-                                        btnConfirmReset.setEnabled(true);
-                                        btnConfirmReset.setText("Đặt lại mật khẩu");
-                                        Toast.makeText(context, "Lỗi mạng khi lưu mật khẩu mới", Toast.LENGTH_SHORT).show();
-                                    });
-                                }
-
-                                @Override
-                                public void onResponse(@NonNull Call c, @NonNull Response updateRes) throws IOException {
-                                    String updateStr = updateRes.body() != null ? updateRes.body().string() : "";
-                                    if (updateRes.isSuccessful()) {
-                                        mainHandler.post(() -> {
-                                            if (!dialog.isShowing()) return;
-                                            Toast.makeText(context, "Đặt lại mật khẩu thành công! Hãy đăng nhập bằng mật khẩu mới.", Toast.LENGTH_LONG).show();
-                                            if (listener != null) {
-                                                listener.onPasswordResetSuccess(recoveryEmail[0]);
-                                            }
-                                            dialog.dismiss();
-                                        });
-                                    } else {
-                                        String err = parseAuthError(updateStr, "Không thể đặt lại mật khẩu (HTTP " + updateRes.code() + ")");
-                                        mainHandler.post(() -> {
-                                            if (!dialog.isShowing()) return;
-                                            btnConfirmReset.setEnabled(true);
-                                            btnConfirmReset.setText("Đặt lại mật khẩu");
-                                            Toast.makeText(context, err, Toast.LENGTH_LONG).show();
-                                        });
-                                    }
-                                }
-                            });
                         } catch (Exception e) {
+                            recoveryAccessToken = "";
+                            recoveryRefreshToken = "";
+                        }
+
+                        if (recoveryAccessToken.isEmpty()) {
                             mainHandler.post(() -> {
                                 if (!dialog.isShowing()) return;
-                                btnConfirmReset.setEnabled(true);
-                                btnConfirmReset.setText("Đặt lại mật khẩu");
-                                Toast.makeText(context, "Lỗi xử lý phản hồi máy chủ", Toast.LENGTH_SHORT).show();
+                                btnSubmit.setEnabled(true);
+                                btnSubmit.setText("Đặt lại");
+                                Toast.makeText(context, "Không nhận được phiên xác thực khôi phục.", Toast.LENGTH_SHORT).show();
                             });
+                            return;
                         }
+
+                        updatePasswordWithToken(
+                                context,
+                                client,
+                                mainHandler,
+                                dialog,
+                                activeSubmitCall,
+                                recoveryAccessToken,
+                                recoveryRefreshToken,
+                                resolvedEmail,
+                                resolvedUserId,
+                                newPass,
+                                loggedInSessionManager,
+                                btnSubmit,
+                                listener
+                        );
                     }
                 });
             } catch (Exception e) {
-                btnConfirmReset.setEnabled(true);
-                btnConfirmReset.setText("Đặt lại mật khẩu");
-                Toast.makeText(context, "Lỗi tạo yêu cầu", Toast.LENGTH_SHORT).show();
+                btnSubmit.setEnabled(true);
+                btnSubmit.setText("Đặt lại");
+                Toast.makeText(context, "Lỗi xử lý: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
 
         dialog.show();
     }
 
-    private static String parseAuthError(@Nullable String body, @NonNull String fallback) {
+    private static void updatePasswordWithToken(@NonNull Context context,
+                                                @NonNull OkHttpClient client,
+                                                @NonNull Handler mainHandler,
+                                                @NonNull BottomSheetDialog dialog,
+                                                @NonNull Call[] activeSubmitCall,
+                                                @NonNull String accessToken,
+                                                @NonNull String refreshToken,
+                                                @NonNull String email,
+                                                @NonNull String userId,
+                                                @NonNull String newPass,
+                                                @Nullable AuthSessionManager loggedInSessionManager,
+                                                @NonNull Button btnSubmit,
+                                                @Nullable OnPasswordResetListener listener) {
         try {
-            if (body != null && !body.isEmpty()) {
-                JSONObject obj = new JSONObject(body);
-                String msg = obj.optString("msg", obj.optString("error_description", obj.optString("message", "")));
-                if (!msg.isEmpty()) return msg;
+            JSONObject updateJson = new JSONObject();
+            updateJson.put("password", newPass);
+
+            RequestBody updateBody = RequestBody.create(JSON_MEDIA_TYPE, updateJson.toString());
+            Request updateReq = new Request.Builder()
+                    .url(ApiConfig.SUPABASE_URL + "/auth/v1/user")
+                    .addHeader("apikey", ApiConfig.SUPABASE_KEY)
+                    .addHeader("Authorization", "Bearer " + accessToken)
+                    .put(updateBody)
+                    .build();
+
+            activeSubmitCall[0] = client.newCall(updateReq);
+            activeSubmitCall[0].enqueue(new Callback() {
+                @Override
+                public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                    if (call.isCanceled()) return;
+                    mainHandler.post(() -> {
+                        if (!dialog.isShowing()) return;
+                        btnSubmit.setEnabled(true);
+                        btnSubmit.setText("Đặt lại");
+                        Toast.makeText(context, "Lỗi mạng khi cập nhật mật khẩu: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    });
+                }
+
+                @Override
+                public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                    if (call.isCanceled()) return;
+                    String resStr = response.body() != null ? response.body().string() : "";
+                    if (response.isSuccessful()) {
+                        // Nếu user đang đăng nhập (mở từ Profile -> Đổi mật khẩu), giữ phiên đăng nhập mới luôn
+                        if (loggedInSessionManager != null && loggedInSessionManager.isLoggedIn()) {
+                            String uid = !userId.isEmpty() ? userId : loggedInSessionManager.getUserId();
+                            String rt = !refreshToken.isEmpty() ? refreshToken : loggedInSessionManager.getRefreshToken();
+                            loggedInSessionManager.saveSession(accessToken, rt, email, uid);
+                        }
+                        mainHandler.post(() -> {
+                            if (dialog.isShowing()) dialog.dismiss();
+                            String successMsg = (loggedInSessionManager != null)
+                                    ? "Đổi mật khẩu thành công!"
+                                    : "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.";
+                            Toast.makeText(context, successMsg, Toast.LENGTH_LONG).show();
+                            if (listener != null) {
+                                listener.onPasswordResetSuccess(email);
+                            }
+                        });
+                    } else {
+                        String msg = parseSupabaseError(resStr, "Không thể cập nhật mật khẩu (HTTP " + response.code() + ")");
+                        mainHandler.post(() -> {
+                            if (!dialog.isShowing()) return;
+                            btnSubmit.setEnabled(true);
+                            btnSubmit.setText("Đặt lại");
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
+                        });
+                    }
+                }
+            });
+        } catch (Exception e) {
+            mainHandler.post(() -> {
+                if (!dialog.isShowing()) return;
+                btnSubmit.setEnabled(true);
+                btnSubmit.setText("Đặt lại");
+                Toast.makeText(context, "Lỗi hệ thống: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            });
+        }
+    }
+
+    private static void startOtpCooldown(@NonNull Context context,
+                                         @NonNull TextView btnGetOtp,
+                                         @NonNull CountDownTimer[] holder) {
+        if (holder[0] != null) holder[0].cancel();
+        btnGetOtp.setEnabled(false);
+        btnGetOtp.setTextColor(ContextCompat.getColor(context, R.color.cg_text_secondary));
+        holder[0] = new CountDownTimer(OTP_COOLDOWN_MS, 1000L) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                long sec = Math.max(1L, (millisUntilFinished + 999L) / 1000L);
+                btnGetOtp.setText("Gửi lại (" + sec + "s)");
             }
-        } catch (Exception ignored) {}
+
+            @Override
+            public void onFinish() {
+                restoreGetOtpButton(context, btnGetOtp);
+            }
+        }.start();
+    }
+
+    private static void restoreGetOtpButton(@NonNull Context context, @NonNull TextView btnGetOtp) {
+        btnGetOtp.setEnabled(true);
+        btnGetOtp.setText("Nhận mã xác minh");
+        btnGetOtp.setTextColor(ContextCompat.getColor(context, R.color.cg_text_primary));
+    }
+
+    @NonNull
+    public static String parseSupabaseError(@NonNull String rawBody, @NonNull String fallback) {
+        try {
+            if (!rawBody.isEmpty()) {
+                JSONObject json = new JSONObject(rawBody);
+                String msg = json.optString("msg",
+                        json.optString("error_description",
+                                json.optString("message", "")));
+                if (!msg.isEmpty()) {
+                    String lower = msg.toLowerCase();
+                    if (lower.contains("rate limit") || lower.contains("too many requests") || lower.contains("security purposes")) {
+                        return "Bạn thao tác quá nhanh, vui lòng đợi 1 phút rồi thử lại.";
+                    }
+                    if (lower.contains("expired") || lower.contains("invalid") && lower.contains("token")) {
+                        return "Mã xác minh không đúng hoặc đã hết hạn.";
+                    }
+                    if (lower.contains("already registered") || lower.contains("already exists")) {
+                        return "Email này đã được đăng ký, vui lòng chuyển sang Đăng nhập.";
+                    }
+                    if (lower.contains("same_password") || lower.contains("different from the old password")) {
+                        return "Mật khẩu mới phải khác mật khẩu cũ.";
+                    }
+                    return msg;
+                }
+            }
+        } catch (Exception ignored) {
+        }
         return fallback;
     }
 }

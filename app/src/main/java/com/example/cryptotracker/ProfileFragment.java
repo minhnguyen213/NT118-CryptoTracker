@@ -31,7 +31,7 @@ import okhttp3.Response;
 public class ProfileFragment extends Fragment {
 
     private ScrollView layoutProfileMain, layoutLoginForm;
-    private LinearLayout layoutAccountHeader, btnWatchlist, rowChangePassword, btnLogout;
+    private LinearLayout layoutAccountHeader, btnWatchlist, rowChangePassword, btnLogout, btnLoginGoogle;
     private LinearLayout rowShare, rowAbout;
     private ImageView ivHeaderChevron, btnBackLogin, btnToggleLoginPassword;
     private TextView tvProfileEmail, tvProfileSub, tvWatchlistBadge, btnForgotPassword;
@@ -70,6 +70,7 @@ public class ProfileFragment extends Fragment {
         btnForgotPassword = view.findViewById(R.id.btnForgotPassword);
         btnLogin = view.findViewById(R.id.btnLogin);
         btnRegister = view.findViewById(R.id.btnRegister);
+        btnLoginGoogle = view.findViewById(R.id.btnLoginGoogle);
 
         AuthPasswordDialogs.setupPasswordToggle(etPassword, btnToggleLoginPassword);
 
@@ -106,6 +107,14 @@ public class ProfileFragment extends Fragment {
             if (Boolean.TRUE.equals(expired)) {
                 checkLoginState();
                 sharedViewModel.clearSessionExpiredEvent();
+            }
+        });
+        sharedViewModel.getAuthStateChangedEvent().observe(getViewLifecycleOwner(), changed -> {
+            if (Boolean.TRUE.equals(changed)) {
+                checkLoginState();
+                if (etEmail != null) etEmail.setText("");
+                if (etPassword != null) etPassword.setText("");
+                sharedViewModel.clearAuthStateChangedEvent();
             }
         });
     }
@@ -161,6 +170,8 @@ public class ProfileFragment extends Fragment {
         btnRegister.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.registerFragment));
 
         btnLogin.setOnClickListener(v -> performLogin());
+
+        btnLoginGoogle.setOnClickListener(v -> GoogleAuthHelper.startGoogleSignIn(requireContext()));
 
         btnForgotPassword.setOnClickListener(v -> AuthPasswordDialogs.showForgotPasswordDialog(
                 requireContext(),

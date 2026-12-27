@@ -83,6 +83,7 @@ public class SharedViewModel extends AndroidViewModel {
     private boolean isPortfolioLoaded = false;
     private long currentSelectedPortfolioId = Portfolio.ALL_PORTFOLIOS_ID;
     private boolean pendingOpenLoginForm = false;
+    private final MutableLiveData<Boolean> authStateChangedEvent = new MutableLiveData<>(false);
     private long lastExtraCoinsFetchMs = 0L;
     private Call<List<CryptoCoin>> activeExtraWatchlistCall;
 
@@ -484,6 +485,18 @@ public class SharedViewModel extends AndroidViewModel {
         boolean requested = pendingOpenLoginForm;
         pendingOpenLoginForm = false;
         return requested;
+    }
+
+    public LiveData<Boolean> getAuthStateChangedEvent() {
+        return authStateChangedEvent;
+    }
+
+    public void notifyAuthStateChanged() {
+        authStateChangedEvent.postValue(true);
+    }
+
+    public void clearAuthStateChangedEvent() {
+        authStateChangedEvent.setValue(false);
     }
 
     public LiveData<List<WatchlistItem>> getWatchlistItems() {
