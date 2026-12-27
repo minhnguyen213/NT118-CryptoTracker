@@ -127,7 +127,8 @@ public class WatchlistFragment extends Fragment {
             layoutWatchlistHeaders.setVisibility(View.VISIBLE);
             rvWatchlist.setVisibility(View.VISIBLE);
             adapter.submitList(coins);
-            if (binanceWebSocket == null) {
+            if (binanceWebSocket == null
+                    && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                 startBinanceWebSocket();
             }
         }
@@ -176,6 +177,20 @@ public class WatchlistFragment extends Fragment {
             binanceWebSocket.cancel();
             binanceWebSocket = null;
         }
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (binanceWebSocket == null && adapter != null && adapter.getItemCount() > 0) {
+            startBinanceWebSocket();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopBinanceWebSocket();
     }
 
     @Override

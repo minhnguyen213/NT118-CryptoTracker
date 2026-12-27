@@ -295,8 +295,18 @@ public class PortfolioEditDialog {
             if (id == R.id.chipSell25) ratio = 0.25;
             else if (id == R.id.chipSell50) ratio = 0.50;
             else if (id == R.id.chipSell75) ratio = 0.75;
-            double sellQty = existing.getQuantity() * ratio;
-            etQty.setText(formatPlainDecimal(sellQty, 8));
+            if (ratio >= 0.999999) {
+                String exactFull = BigDecimal.valueOf(existing.getQuantity())
+                        .stripTrailingZeros()
+                        .toPlainString();
+                etQty.setText(exactFull);
+            } else {
+                double sellQty = existing.getQuantity() * ratio;
+                etQty.setText(BigDecimal.valueOf(sellQty)
+                        .setScale(8, RoundingMode.DOWN)
+                        .stripTrailingZeros()
+                        .toPlainString());
+            }
             etQty.setSelection(etQty.getText().length());
         };
         chipSell25.setOnClickListener(sellPctClick);
@@ -417,11 +427,15 @@ public class PortfolioEditDialog {
                 sharedViewModel.recordSellTransaction(
                         activePortfolioId[0], coinId, qty, price, note,
                         (success, message) -> {
+                            if (!AuthPasswordDialogs.isContextValid(context)) return;
                             if (message != null && !message.isEmpty()) {
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
                             }
-                            if (success) dialog.dismiss();
-                            else btnSave.setEnabled(true);
+                            if (success) {
+                                if (dialog.isShowing()) dialog.dismiss();
+                            } else {
+                                btnSave.setEnabled(true);
+                            }
                         }
                 );
             } else if (existing != null && activeMode[0] == MODE_DIRECT_EDIT) {
@@ -429,11 +443,15 @@ public class PortfolioEditDialog {
                 sharedViewModel.updateHoldingDirect(
                         activePortfolioId[0], coinId, symbol, name, coinImage, qty, price,
                         (success, message) -> {
+                            if (!AuthPasswordDialogs.isContextValid(context)) return;
                             if (message != null && !message.isEmpty()) {
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
                             }
-                            if (success) dialog.dismiss();
-                            else btnSave.setEnabled(true);
+                            if (success) {
+                                if (dialog.isShowing()) dialog.dismiss();
+                            } else {
+                                btnSave.setEnabled(true);
+                            }
                         }
                 );
             } else {
@@ -442,11 +460,15 @@ public class PortfolioEditDialog {
                 sharedViewModel.recordBuyTransaction(
                         activePortfolioId[0], coinId, symbol, name, coinImage, qty, price, note,
                         (success, message) -> {
+                            if (!AuthPasswordDialogs.isContextValid(context)) return;
                             if (message != null && !message.isEmpty()) {
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
                             }
-                            if (success) dialog.dismiss();
-                            else btnSave.setEnabled(true);
+                            if (success) {
+                                if (dialog.isShowing()) dialog.dismiss();
+                            } else {
+                                btnSave.setEnabled(true);
+                            }
                         }
                 );
             }
@@ -463,11 +485,15 @@ public class PortfolioEditDialog {
                     .setPositiveButton("Xóa", (d, which) -> {
                         btnDelete.setEnabled(false);
                         sharedViewModel.deletePortfolioHolding(activePortfolioId[0], coinId, symbol, (success, message) -> {
+                            if (!AuthPasswordDialogs.isContextValid(context)) return;
                             if (message != null && !message.isEmpty()) {
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
                             }
-                            if (success) dialog.dismiss();
-                            else btnDelete.setEnabled(true);
+                            if (success) {
+                                if (dialog.isShowing()) dialog.dismiss();
+                            } else {
+                                btnDelete.setEnabled(true);
+                            }
                         });
                     })
                     .show();

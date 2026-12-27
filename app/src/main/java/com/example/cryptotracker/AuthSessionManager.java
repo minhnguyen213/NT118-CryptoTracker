@@ -75,20 +75,24 @@ public class AuthSessionManager {
                             @Nullable String refreshToken,
                             @NonNull String email,
                             @Nullable String userId) {
-        SharedPreferences.Editor editor = prefs.edit()
-                .putString(KEY_ACCESS_TOKEN, accessToken)
-                .putString(KEY_USER_EMAIL, email)
-                .putString(KEY_USER_ID, userId != null ? userId : "");
-        if (refreshToken != null && !refreshToken.isEmpty()) {
-            editor.putString(KEY_REFRESH_TOKEN, refreshToken);
-        } else {
-            editor.remove(KEY_REFRESH_TOKEN);
+        synchronized (REFRESH_LOCK) {
+            SharedPreferences.Editor editor = prefs.edit()
+                    .putString(KEY_ACCESS_TOKEN, accessToken)
+                    .putString(KEY_USER_EMAIL, email)
+                    .putString(KEY_USER_ID, userId != null ? userId : "");
+            if (refreshToken != null && !refreshToken.isEmpty()) {
+                editor.putString(KEY_REFRESH_TOKEN, refreshToken);
+            } else {
+                editor.remove(KEY_REFRESH_TOKEN);
+            }
+            editor.apply();
         }
-        editor.apply();
     }
 
     public void clearSession() {
-        prefs.edit().clear().apply();
+        synchronized (REFRESH_LOCK) {
+            prefs.edit().clear().apply();
+        }
     }
 
     /**

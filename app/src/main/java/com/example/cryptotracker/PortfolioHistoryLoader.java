@@ -109,15 +109,19 @@ public class PortfolioHistoryLoader {
 
         CacheEntry cached = memoryCache.get(cacheKey);
         if (cached != null && (System.currentTimeMillis() - cached.savedAtMs) < CACHE_TTL_MS) {
-            // Cập nhật điểm cuối theo giá realtime hiện tại cho khớp tuyệt đối với Hero balance
+            // Cập nhật điểm cuối & tổng vốn trực tiếp từ snapshot hiện tại để khớp tuyệt đối ngay cả khi vừa Sửa giá vốn
+            double liveCostBasis = 0.0;
+            double liveTotal = 0.0;
+            for (PortfolioAsset a : snapshot) {
+                liveCostBasis += a.getCostBasis();
+                liveTotal += a.getCurrentValue();
+            }
             List<HistoryPoint> freshPoints = new ArrayList<>(cached.result.points);
             if (!freshPoints.isEmpty()) {
-                double liveTotal = 0.0;
-                for (PortfolioAsset a : snapshot) liveTotal += a.getCurrentValue();
                 HistoryPoint last = freshPoints.get(freshPoints.size() - 1);
                 freshPoints.set(freshPoints.size() - 1, new HistoryPoint(last.timestampMs, liveTotal));
             }
-            callback.onLoaded(new HistoryResult(freshPoints, cached.result.totalCostBasis, range));
+            callback.onLoaded(new HistoryResult(freshPoints, liveCostBasis, range));
             return;
         }
 

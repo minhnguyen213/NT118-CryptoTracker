@@ -135,8 +135,14 @@ public class PortfolioCoinPickerDialog {
             layoutLoadMore.setVisibility(Boolean.TRUE.equals(loading) && !searching ? View.VISIBLE : View.GONE);
         };
 
-        sharedViewModel.getCoinList().observeForever(coinListObserver);
-        sharedViewModel.getIsLoadingMore().observeForever(loadingMoreObserver);
+        if (context instanceof androidx.lifecycle.LifecycleOwner) {
+            androidx.lifecycle.LifecycleOwner owner = (androidx.lifecycle.LifecycleOwner) context;
+            sharedViewModel.getCoinList().observe(owner, coinListObserver);
+            sharedViewModel.getIsLoadingMore().observe(owner, loadingMoreObserver);
+        } else {
+            sharedViewModel.getCoinList().observeForever(coinListObserver);
+            sharedViewModel.getIsLoadingMore().observeForever(loadingMoreObserver);
+        }
 
         Runnable triggerRemote = () -> {
             if (isDismissed[0]) return;
@@ -180,7 +186,11 @@ public class PortfolioCoinPickerDialog {
             });
         };
 
-        btnClose.setOnClickListener(v -> dialog.dismiss());
+        btnClose.setOnClickListener(v -> {
+            if (AuthPasswordDialogs.isContextValid(context) && dialog.isShowing()) {
+                dialog.dismiss();
+            }
+        });
         btnClear.setOnClickListener(v -> etSearch.setText(""));
 
         etSearch.setOnEditorActionListener((v, actionId, event) -> {

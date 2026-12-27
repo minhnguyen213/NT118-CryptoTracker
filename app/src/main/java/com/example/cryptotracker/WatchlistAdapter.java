@@ -65,14 +65,15 @@ public class WatchlistAdapter extends RecyclerView.Adapter<WatchlistAdapter.Watc
         Integer index = symbolToIndexMap.get(binanceSymbol);
         if (index == null || index >= coinList.size()) return;
 
+        CryptoCoin coin = coinList.get(index);
+        double oldPrice = coin.getCurrentPrice();
+        if (oldPrice == newPrice) return;
+        if (oldPrice > 0 && (newPrice > oldPrice * 4.0 || newPrice < oldPrice * 0.25)) return;
+
         long now = System.currentTimeMillis();
         Long last = lastUpdateMap.get(binanceSymbol);
         if (last != null && now - last < 1000L) return;
         lastUpdateMap.put(binanceSymbol, now);
-
-        CryptoCoin coin = coinList.get(index);
-        double oldPrice = coin.getCurrentPrice();
-        if (oldPrice == newPrice) return;
 
         String payload = (oldPrice > 0 && newPrice < oldPrice) ? "PRICE_DOWN" : "PRICE_UP";
         coin.setCurrentPrice(newPrice);
@@ -134,6 +135,11 @@ public class WatchlistAdapter extends RecyclerView.Adapter<WatchlistAdapter.Watc
         holder.btnRemove.setOnClickListener(v -> removeClickListener.onRemove(coin));
 
         holder.itemView.setOnClickListener(v -> {
+            androidx.navigation.NavController nav = Navigation.findNavController(v);
+            if (nav.getCurrentDestination() != null
+                    && nav.getCurrentDestination().getId() == R.id.detailFragment) {
+                return;
+            }
             Bundle bundle = new Bundle();
             bundle.putString("coinId", coin.getId());
             bundle.putString("coinName", coin.getName());
@@ -147,7 +153,7 @@ public class WatchlistAdapter extends RecyclerView.Adapter<WatchlistAdapter.Watc
             bundle.putDouble("coinMarketCap", coin.getMarketCap());
             bundle.putInt("coinRank", coin.getMarketCapRank());
 
-            Navigation.findNavController(v).navigate(R.id.detailFragment, bundle);
+            nav.navigate(R.id.detailFragment, bundle);
         });
     }
 

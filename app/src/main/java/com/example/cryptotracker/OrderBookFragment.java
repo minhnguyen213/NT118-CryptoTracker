@@ -112,7 +112,6 @@ public class OrderBookFragment extends Fragment {
         buildRowPools(inflater);
         setupControls(view);
         updateHeaderLabels();
-        connectOrderBookFeed();
 
         return view;
     }
@@ -261,8 +260,10 @@ public class OrderBookFragment extends Fragment {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                if (call.isCanceled() || !response.isSuccessful() || response.body() == null) return;
-                parseDepthJson(response.body().string());
+                try (Response res = response) {
+                    if (call.isCanceled() || !res.isSuccessful() || res.body() == null) return;
+                    parseDepthJson(res.body().string());
+                }
             }
         });
 
@@ -419,7 +420,7 @@ public class OrderBookFragment extends Fragment {
 
     private String formatPrice(double price) {
         if (price <= 0) return "0.00";
-        if (price < 0.0001) return String.format(Locale.US, "%.7f", price);
+        if (price < 0.0001) return String.format(Locale.US, "%.8f", price);
         if (price < 0.01) return String.format(Locale.US, "%.5f", price);
         if (price < 1.0) return String.format(Locale.US, "%.4f", price);
         if (price >= 1000.0) return String.format(Locale.US, "%,.1f", price);
@@ -439,6 +440,20 @@ public class OrderBookFragment extends Fragment {
                 if (isAdded()) action.run();
             });
         }
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (depthSocket == null) {
+            connectOrderBookFeed();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopFeed();
     }
 
     @Override

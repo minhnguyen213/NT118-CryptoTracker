@@ -43,7 +43,6 @@
         android:id="@+id/rvPortfolioOptions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxHeight="340dp"
         android:paddingTop="6dp"
         android:paddingBottom="8dp" />
 

@@ -68,7 +68,7 @@ public class FundingFragment extends Fragment {
     }
 
     private SharedViewModel sharedViewModel;
-    private final Map<String, CryptoCoin> coinInfoBySymbol = new HashMap<>();
+    private final Map<String, CryptoCoin> coinInfoBySymbol = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, Double> bybitRatesMap = new HashMap<>();
     private final Map<String, Double> okxRatesMap = new HashMap<>();
     private final Map<String, String> okxSwapInstIdByBase = new HashMap<>();
@@ -493,10 +493,18 @@ public class FundingFragment extends Fragment {
 
     private void updateCountdownText() {
         if (nextFundingTimestamp <= 0 || tvFundingCountdown == null) return;
-        long remainMs = nextFundingTimestamp - System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        long remainMs = nextFundingTimestamp - now;
         if (remainMs <= 0) {
-            tvFundingCountdown.setText("Đang thanh toán...");
-            return;
+            if (remainMs > -5_000L) {
+                tvFundingCountdown.setText("Đang thanh toán...");
+                return;
+            }
+            // Tự cuộn sang kỳ 8 giờ kế tiếp để đồng hồ không bị kẹt sau mốc thanh toán
+            while (nextFundingTimestamp <= now) {
+                nextFundingTimestamp += 8L * 3600_000L;
+            }
+            remainMs = nextFundingTimestamp - now;
         }
         long totalSec = remainMs / 1000L;
         long hours = totalSec / 3600L;

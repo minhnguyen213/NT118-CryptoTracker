@@ -452,12 +452,15 @@ public class PortfolioFragment extends Fragment {
 
         if (!currentAssets.isEmpty()) {
             loadHistoryChartIfNeeded(false);
-            if (binanceWebSocket == null) {
+            if (binanceWebSocket == null
+                    && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                 startBinanceWebSocket();
             }
         } else {
+            latestChartCostBasis = 0.0;
             portfolioLineChart.clear();
             currentHistoryPoints.clear();
+            showDefaultScrubInfo();
             stopBinanceWebSocket();
         }
     }
@@ -1103,6 +1106,21 @@ public class PortfolioFragment extends Fragment {
         if (abs >= 1_000.0) return prefix + String.format(Locale.US, "%.1fK", abs / 1_000.0);
         if (abs >= 10.0) return prefix + String.format(Locale.US, "%.0f", abs);
         return prefix + String.format(Locale.US, "%.2f", abs);
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (binanceWebSocket == null && sharedViewModel != null
+                && sharedViewModel.isUserLoggedIn() && !currentAssets.isEmpty()) {
+            startBinanceWebSocket();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopBinanceWebSocket();
     }
 
     @Override

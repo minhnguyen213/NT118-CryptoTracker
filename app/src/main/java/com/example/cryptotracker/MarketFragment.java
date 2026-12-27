@@ -160,7 +160,8 @@ public class MarketFragment extends Fragment {
                 fullCoinList = allCoins;
                 applyFilterAndSort();
 
-                if (binanceWebSocket == null) {
+                if (binanceWebSocket == null
+                        && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                     startBinanceWebSocket();
                 }
             }
@@ -183,7 +184,8 @@ public class MarketFragment extends Fragment {
             watchlistCoinList = coins != null ? coins : new ArrayList<>();
             if (currentTab == TAB_WATCHLIST) {
                 applyFilterAndSort();
-                if (!watchlistCoinList.isEmpty() && binanceWebSocket == null) {
+                if (!watchlistCoinList.isEmpty() && binanceWebSocket == null
+                        && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                     startBinanceWebSocket();
                 }
             }
@@ -651,7 +653,7 @@ public class MarketFragment extends Fragment {
         if (getContext() == null) return;
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) {
-            imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+            imm.showSoftInput(view, 0);
         }
     }
 
@@ -660,6 +662,23 @@ public class MarketFragment extends Fragment {
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) {
             imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+        }
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (binanceWebSocket == null && (!fullCoinList.isEmpty() || !watchlistCoinList.isEmpty())) {
+            startBinanceWebSocket();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (binanceWebSocket != null) {
+            binanceWebSocket.cancel();
+            binanceWebSocket = null;
         }
     }
 

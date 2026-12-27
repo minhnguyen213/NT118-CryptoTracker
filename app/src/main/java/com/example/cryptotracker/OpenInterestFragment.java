@@ -262,13 +262,32 @@ public class OpenInterestFragment extends Fragment {
         }
     }
 
+    private String normalizeBaseSymbol(String rawSym) {
+        if (rawSym == null) return "";
+        String s = rawSym.toUpperCase(Locale.US);
+        if (s.startsWith("1000000") && s.length() > 7) return s.substring(7);
+        if (s.startsWith("10000") && s.length() > 5) return s.substring(5);
+        if (s.startsWith("1000") && s.length() > 4) return s.substring(4);
+        if (s.endsWith("1000") && s.length() > 4) return s.substring(0, s.length() - 4);
+        return s;
+    }
+
+    private String resolveBinanceFuturesPair(String sym) {
+        String clean = normalizeBaseSymbol(sym);
+        if ("PEPE".equals(clean) || "SHIB".equals(clean) || "BONK".equals(clean)
+                || "FLOKI".equals(clean) || "SATS".equals(clean) || "LUNC".equals(clean)) {
+            return "1000" + clean + "USDT";
+        }
+        return sym + "USDT";
+    }
+
     private void fetchOiHistoryChart() {
         if (historyCall != null) historyCall.cancel();
         tvOiChartTitle.setText(selectedSymbol + " Hợp đồng mở · Khung " + selectedPeriod + " (Binance)");
         progressOiChart.setVisibility(View.VISIBLE);
         oiHistoryBarChart.highlightValues(null);
 
-        String pair = "PEPE".equals(selectedSymbol) ? "1000PEPEUSDT" : (selectedSymbol + "USDT");
+        String pair = resolveBinanceFuturesPair(selectedSymbol);
         String url = "https://fapi.binance.com/futures/data/openInterestHist?symbol="
                 + pair + "&period=" + selectedPeriod + "&limit=24";
         OkHttpClient client = RetrofitClient.getSharedHttpClient();
@@ -282,18 +301,30 @@ public class OpenInterestFragment extends Fragment {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                if (call.isCanceled()) return;
-                if (!response.isSuccessful() || response.body() == null) {
+                String rawBody;
+                boolean ok;
+                try (Response res = response) {
+                    if (call.isCanceled()) return;
+                    ok = res.isSuccessful();
+                    rawBody = res.body() != null ? res.body().string() : "";
+                }
+                if (!ok || rawBody.isEmpty()) {
                     runOnUi(() -> {
                         progressOiChart.setVisibility(View.GONE);
                         latestOiUsdCache = 0;
                         latestOiCoinCache = 0;
+                        chartOiUsdValues.clear();
+                        chartOiCoinValues.clear();
+                        chartTimestamps.clear();
+                        oiHistoryBarChart.clear();
+                        oiHistoryBarChart.setNoDataText("Mã " + selectedSymbol + " chưa niêm yết trên Binance Futures");
+                        oiHistoryBarChart.invalidate();
                         showLatestSummaryText();
                     });
                     return;
                 }
                 try {
-                    JSONArray arr = new JSONArray(response.body().string());
+                    JSONArray arr = new JSONArray(rawBody);
                     List<BarEntry> entries = new ArrayList<>();
                     List<Long> timestamps = new ArrayList<>();
                     List<Double> usdVals = new ArrayList<>();
@@ -459,12 +490,16 @@ public class OpenInterestFragment extends Fragment {
             holder.tvShare.setText(String.format(Locale.US, "%.1f%% thị phần", item.sharePct));
             holder.tvValue.setText(formatCompactUsd(item.oiUsd));
 
+            String logoUrl = logoBySymbol.get(item.baseSymbol);
+            if (logoUrl == null) {
+                logoUrl = logoBySymbol.get(normalizeBaseSymbol(item.baseSymbol));
+            }
             CoinLogoHelper.bindLogo(
                     holder.logoBox,
                     holder.ivLogo,
                     holder.tvFallback,
-                    item.baseSymbol,
-                    logoBySymbol.get(item.baseSymbol)
+                    normalizeBaseSymbol(item.baseSymbol),
+                    logoUrl
             );
 
             holder.tvChange.setText(String.format(Locale.US, "%s%.2f%%", item.change24hPct >= 0 ? "+" : "", item.change24hPct));

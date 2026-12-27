@@ -140,10 +140,16 @@ public class ConvertFragment extends Fragment {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                if (call.isCanceled()) return;
-                if (response.isSuccessful() && response.body() != null) {
+                String rawBody;
+                boolean ok;
+                try (Response res = response) {
+                    if (call.isCanceled()) return;
+                    ok = res.isSuccessful();
+                    rawBody = res.body() != null ? res.body().string() : "";
+                }
+                if (ok && !rawBody.isEmpty()) {
                     try {
-                        JSONObject obj = new JSONObject(response.body().string());
+                        JSONObject obj = new JSONObject(rawBody);
                         JSONObject ratesObj = obj.getJSONObject("rates");
 
                         double vndRate = ratesObj.getDouble("VND");
@@ -161,6 +167,11 @@ public class ConvertFragment extends Fragment {
                         if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
                                 if (!isAdded() || getContext() == null) return;
+                                String prevFrom = spinnerFrom.getSelectedItem() != null
+                                        ? spinnerFrom.getSelectedItem().toString() : null;
+                                String prevTo = spinnerTo.getSelectedItem() != null
+                                        ? spinnerTo.getSelectedItem().toString() : null;
+
                                 ratesMap.putAll(parsedFiats);
                                 if (!currencyList.contains("USD")) currencyList.add(0, "USD");
                                 if (!currencyList.contains("VND")) currencyList.add(1, "VND");
@@ -169,7 +180,20 @@ public class ConvertFragment extends Fragment {
                                     if (!currencyList.contains(fiat)) currencyList.add(fiat);
                                 }
 
-                                updateUIOnDataLoaded();
+                                spinnerAdapter.notifyDataSetChanged();
+                                if (!isDataLoaded && currencyList.contains("BTC") && currencyList.contains("VND")) {
+                                    spinnerFrom.setSelection(currencyList.indexOf("BTC"));
+                                    spinnerTo.setSelection(currencyList.indexOf("VND"));
+                                    isDataLoaded = true;
+                                } else {
+                                    if (prevFrom != null && currencyList.contains(prevFrom)) {
+                                        spinnerFrom.setSelection(currencyList.indexOf(prevFrom));
+                                    }
+                                    if (prevTo != null && currencyList.contains(prevTo)) {
+                                        spinnerTo.setSelection(currencyList.indexOf(prevTo));
+                                    }
+                                }
+                                calculateConversion();
                                 buildFiatRatesTable(vndRate);
                             });
                         }
@@ -216,17 +240,23 @@ public class ConvertFragment extends Fragment {
             double priceToInUsd = priceToObj;
 
             double result = (amount * priceFromInUsd) / priceToInUsd;
-            if (result < 0.01 && result > 0) {
-                tvAmountTo.setText(String.format(Locale.US, "%.6f", result));
-            } else {
-                tvAmountTo.setText(String.format(Locale.US, "%,.2f", result));
-            }
+            tvAmountTo.setText(formatConversionValue(result));
 
             double rate1To1 = priceFromInUsd / priceToInUsd;
-            tvExchangeRate.setText(String.format(Locale.US, "Tỷ giá: 1 %s ≈ %,.4f %s", fromSymbol, rate1To1, toSymbol));
+            tvExchangeRate.setText(String.format(Locale.US, "Tỷ giá: 1 %s ≈ %s %s",
+                    fromSymbol, formatConversionValue(rate1To1), toSymbol));
         } catch (NumberFormatException e) {
             tvAmountTo.setText("0.00");
         }
+    }
+
+    private String formatConversionValue(double val) {
+        if (val <= 0) return "0.00";
+        if (val < 0.000001) return String.format(Locale.US, "%.10f", val);
+        if (val < 0.0001) return String.format(Locale.US, "%.8f", val);
+        if (val < 0.01) return String.format(Locale.US, "%.6f", val);
+        if (val < 1.0) return String.format(Locale.US, "%.4f", val);
+        return String.format(Locale.US, "%,.2f", val);
     }
 
     private void buildFiatRatesTable(double vndRatePerUsd) {
@@ -269,7 +299,7 @@ public class ConvertFragment extends Fragment {
 
         TextView tvRate = new TextView(getContext());
         tvRate.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.5f));
-        tvRate.setText(String.format("%,.0f ₫", rateInVnd));
+        tvRate.setText(String.format(Locale.US, "%,.0f ₫", rateInVnd));
         tvRate.setTextSize(15);
         tvRate.setTextColor(Color.parseColor("#26B070"));
         tvRate.setTypeface(null, android.graphics.Typeface.BOLD);

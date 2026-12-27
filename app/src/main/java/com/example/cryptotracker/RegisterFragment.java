@@ -2,6 +2,8 @@ package com.example.cryptotracker;
 
 import android.os.Bundle;
 import android.os.CountDownTimer;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Patterns;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -17,6 +19,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -46,6 +49,7 @@ public class RegisterFragment extends Fragment {
     private Call activeVerifyCall;
     private CountDownTimer otpCooldownTimer;
     private String otpRequestedEmail = "";
+    private String otpRequestedPassword = "";
 
     @Nullable
     @Override
@@ -70,22 +74,42 @@ public class RegisterFragment extends Fragment {
         sharedViewModel = new ViewModelProvider(requireActivity()).get(SharedViewModel.class);
         authSessionManager = sharedViewModel.getAuthSessionManager();
 
-        btnBackRegister.setOnClickListener(v -> Navigation.findNavController(v).navigateUp());
+        btnBackRegister.setOnClickListener(v -> popRegisterSafely());
         btnGetRegOtp.setOnClickListener(v -> handleRequestSignupOtp());
         btnDoRegister.setOnClickListener(v -> handleVerifyAndFinishRegistration());
         btnRegGoogle.setOnClickListener(v -> GoogleAuthHelper.startGoogleSignIn(requireContext()));
 
-        // Nếu người dùng vừa đăng nhập Google thành công từ màn hình này, tự đóng về Profile
-        sharedViewModel.getAuthStateChangedEvent().observe(getViewLifecycleOwner(), changed -> {
-            if (Boolean.TRUE.equals(changed) && authSessionManager.isLoggedIn()) {
-                View root = getView();
-                if (root != null) {
-                    Navigation.findNavController(root).navigateUp();
+        // Mở khóa ngay nút nhận mã nếu người dùng sửa lại địa chỉ email khác
+        etRegEmail.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                String current = s != null ? s.toString().trim() : "";
+                if (otpCooldownTimer != null && !otpRequestedEmail.isEmpty()
+                        && !current.equalsIgnoreCase(otpRequestedEmail)) {
+                    otpCooldownTimer.cancel();
+                    otpCooldownTimer = null;
+                    restoreGetOtpButton();
                 }
             }
         });
 
         return view;
+    }
+
+    private void popRegisterSafely() {
+        View root = getView();
+        if (root == null || !isAdded()) return;
+        try {
+            NavController navController = Navigation.findNavController(root);
+            navController.popBackStack(R.id.registerFragment, true);
+        } catch (Exception ignored) {
+        }
     }
 
     private boolean validateEmailAndPassword(@NonNull String email, @NonNull String pass, @NonNull String confirmPass) {
@@ -157,13 +181,19 @@ public class RegisterFragment extends Fragment {
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    if (call.isCanceled()) return;
-                    String responseData = response.body() != null ? response.body().string() : "";
-                    if (response.isSuccessful()) {
+                    String responseData;
+                    boolean ok;
+                    int code;
+                    try (Response res = response) {
+                        if (call.isCanceled()) return;
+                        ok = res.isSuccessful();
+                        code = res.code();
+                        responseData = res.body() != null ? res.body().string() : "";
+                    }
+                    if (ok) {
                         try {
                             JSONObject resJson = responseData.isEmpty() ? new JSONObject() : new JSONObject(responseData);
 
-                            // Trường hợp 1: Supabase trả về access_token ngay (nếu Confirm email đang tắt)
                             String immediateToken = resJson.optString("access_token", "");
                             if (!immediateToken.isEmpty()) {
                                 String refreshToken = resJson.optString("refresh_token", "");
@@ -174,7 +204,6 @@ public class RegisterFragment extends Fragment {
                                 return;
                             }
 
-                            // Trường hợp 2: Email đã tồn tại & đã xác thực (Supabase trả identities rỗng chống dò email)
                             JSONObject userNode = resJson.has("user") ? resJson.optJSONObject("user") : resJson;
                             if (!isResend && userNode != null && userNode.has("identities")) {
                                 JSONArray identities = userNode.optJSONArray("identities");
@@ -194,8 +223,10 @@ public class RegisterFragment extends Fragment {
                         } catch (Exception ignored) {
                         }
 
-                        // Trường hợp 3: Đã gửi mã OTP xác minh thành công
                         otpRequestedEmail = email;
+                        if (!isResend) {
+                            otpRequestedPassword = pass;
+                        }
                         if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
                                 if (!isAdded()) return;
@@ -208,7 +239,7 @@ public class RegisterFragment extends Fragment {
                         }
                     } else {
                         String msg = AuthPasswordDialogs.parseSupabaseError(
-                                responseData, "Không thể gửi mã xác minh (HTTP " + response.code() + ")");
+                                responseData, "Không thể gửi mã xác minh (HTTP " + code + ")");
                         if (getActivity() != null && isAdded()) {
                             getActivity().runOnUiThread(() -> {
                                 if (!isAdded()) return;
@@ -269,9 +300,14 @@ public class RegisterFragment extends Fragment {
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    if (call.isCanceled()) return;
-                    String responseData = response.body() != null ? response.body().string() : "";
-                    if (response.isSuccessful() && !responseData.isEmpty()) {
+                    String responseData;
+                    boolean ok;
+                    try (Response res = response) {
+                        if (call.isCanceled()) return;
+                        ok = res.isSuccessful();
+                        responseData = res.body() != null ? res.body().string() : "";
+                    }
+                    if (ok && !responseData.isEmpty()) {
                         try {
                             JSONObject json = new JSONObject(responseData);
                             String accessToken = json.optString("access_token", "");
@@ -281,7 +317,12 @@ public class RegisterFragment extends Fragment {
                             String userId = userObj != null ? userObj.optString("id", "") : "";
 
                             if (!accessToken.isEmpty()) {
-                                completeLoginAndExit(accessToken, refreshToken, userEmail, userId);
+                                // Nếu người dùng sửa lại mật khẩu sau khi bấm Nhận mã, cập nhật luôn mật khẩu mới
+                                if (!otpRequestedPassword.isEmpty() && !pass.equals(otpRequestedPassword)) {
+                                    syncUpdatedPasswordThenExit(client, accessToken, refreshToken, userEmail, userId, pass);
+                                } else {
+                                    completeLoginAndExit(accessToken, refreshToken, userEmail, userId);
+                                }
                                 return;
                             }
                         } catch (Exception ignored) {
@@ -290,10 +331,7 @@ public class RegisterFragment extends Fragment {
                             getActivity().runOnUiThread(() -> {
                                 if (!isAdded()) return;
                                 Toast.makeText(getContext(), "Xác minh thành công! Vui lòng đăng nhập.", Toast.LENGTH_LONG).show();
-                                View root = getView();
-                                if (root != null) {
-                                    Navigation.findNavController(root).navigateUp();
-                                }
+                                popRegisterSafely();
                             });
                         }
                     } else {
@@ -308,6 +346,44 @@ public class RegisterFragment extends Fragment {
         }
     }
 
+    private void syncUpdatedPasswordThenExit(@NonNull OkHttpClient client,
+                                             @NonNull String accessToken,
+                                             @Nullable String refreshToken,
+                                             @NonNull String email,
+                                             @NonNull String userId,
+                                             @NonNull String updatedPassword) {
+        try {
+            JSONObject updateJson = new JSONObject();
+            updateJson.put("password", updatedPassword);
+            RequestBody updateBody = RequestBody.create(JSON_MEDIA_TYPE, updateJson.toString());
+            Request updateReq = new Request.Builder()
+                    .url(ApiConfig.SUPABASE_URL + "/auth/v1/user")
+                    .addHeader("apikey", ApiConfig.SUPABASE_KEY)
+                    .addHeader("Authorization", "Bearer " + accessToken)
+                    .put(updateBody)
+                    .build();
+            activeVerifyCall = client.newCall(updateReq);
+            activeVerifyCall.enqueue(new Callback() {
+                @Override
+                public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                    if (!call.isCanceled()) {
+                        completeLoginAndExit(accessToken, refreshToken, email, userId);
+                    }
+                }
+
+                @Override
+                public void onResponse(@NonNull Call call, @NonNull Response response) {
+                    response.close();
+                    if (!call.isCanceled()) {
+                        completeLoginAndExit(accessToken, refreshToken, email, userId);
+                    }
+                }
+            });
+        } catch (Exception e) {
+            completeLoginAndExit(accessToken, refreshToken, email, userId);
+        }
+    }
+
     private void completeLoginAndExit(@NonNull String accessToken,
                                       @Nullable String refreshToken,
                                       @NonNull String email,
@@ -316,14 +392,9 @@ public class RegisterFragment extends Fragment {
         if (getActivity() != null && isAdded()) {
             getActivity().runOnUiThread(() -> {
                 if (!isAdded()) return;
-                sharedViewModel.syncWatchlistIfLoggedIn(true);
-                sharedViewModel.syncPortfolioIfLoggedIn(true);
-                sharedViewModel.notifyAuthStateChanged();
+                sharedViewModel.onAccountAuthenticated();
                 Toast.makeText(getContext(), "Tạo tài khoản & đăng nhập thành công!", Toast.LENGTH_LONG).show();
-                View root = getView();
-                if (root != null) {
-                    Navigation.findNavController(root).navigateUp();
-                }
+                popRegisterSafely();
             });
         }
     }
@@ -344,6 +415,7 @@ public class RegisterFragment extends Fragment {
 
             @Override
             public void onFinish() {
+                otpCooldownTimer = null;
                 if (isAdded()) restoreGetOtpButton();
             }
         }.start();

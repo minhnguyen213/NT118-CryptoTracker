@@ -47,6 +47,9 @@ public class HomeFragment extends Fragment {
     private RecyclerView rvGainers, rvLosers;
     private TrendingAdapter gainersAdapter, losersAdapter;
 
+    private static final String KEY_CURRENT_TAB = "home_current_tab";
+    private static final long OVERVIEW_CACHE_TTL_MS = 180_000L; // 3 phút chống gọi trùng /global khi chuyển tab
+
     private SharedPreferences homeCachePrefs;
     private int currentTabPos = 0;
     private Call fgCall, globalCall;
@@ -55,6 +58,10 @@ public class HomeFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_home, container, false);
+
+        if (savedInstanceState != null) {
+            currentTabPos = savedInstanceState.getInt(KEY_CURRENT_TAB, currentTabPos);
+        }
 
         homeCachePrefs = requireContext().getSharedPreferences(HOME_CACHE_PREFS, Context.MODE_PRIVATE);
 
@@ -118,12 +125,26 @@ public class HomeFragment extends Fragment {
         }
     }
 
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_CURRENT_TAB, currentTabPos);
+    }
+
     private void setupTabs() {
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Tổng quan"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Hợp đồng mở"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Sổ lệnh"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Long/Short"));
         tabLayoutHome.addTab(tabLayoutHome.newTab().setText("Funding"));
+
+        // Chọn lại đúng tab đã lưu TRƯỚC khi gắn listener để tránh kích hoạt switchToTab lặp 2-3 lần
+        if (currentTabPos != 0) {
+            TabLayout.Tab savedTab = tabLayoutHome.getTabAt(currentTabPos);
+            if (savedTab != null) {
+                savedTab.select();
+            }
+        }
 
         tabLayoutHome.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
@@ -138,13 +159,20 @@ public class HomeFragment extends Fragment {
             public void onTabReselected(TabLayout.Tab tab) {}
         });
 
-        // Phục hồi đúng tab nếu view được tạo lại sau khi Back từ DetailFragment
-        if (currentTabPos != 0) {
-            TabLayout.Tab savedTab = tabLayoutHome.getTabAt(currentTabPos);
-            if (savedTab != null) {
-                savedTab.select();
+        // Đồng bộ trạng thái container & child fragment đúng 1 lần duy nhất
+        if (currentTabPos == 0) {
+            scrollOverview.setVisibility(View.VISIBLE);
+            homeTabContainer.setVisibility(View.GONE);
+            Fragment stray = getChildFragmentManager().findFragmentById(R.id.homeTabContainer);
+            if (stray != null) {
+                getChildFragmentManager().beginTransaction().remove(stray).commitAllowingStateLoss();
             }
-            switchToTab(currentTabPos);
+        } else {
+            scrollOverview.setVisibility(View.GONE);
+            homeTabContainer.setVisibility(View.VISIBLE);
+            if (getChildFragmentManager().findFragmentById(R.id.homeTabContainer) == null) {
+                switchToTab(currentTabPos);
+            }
         }
     }
 
@@ -222,6 +250,11 @@ public class HomeFragment extends Fragment {
 
     private void fetchFearAndGreedIndex() {
         if (fgCall != null) fgCall.cancel();
+        long lastFgFetch = homeCachePrefs.getLong("fg_saved_at_ms", 0L);
+        if (homeCachePrefs.getInt("fg_score", -1) >= 0
+                && (System.currentTimeMillis() - lastFgFetch) < OVERVIEW_CACHE_TTL_MS) {
+            return;
+        }
         OkHttpClient client = RetrofitClient.getSharedHttpClient();
         Request request = new Request.Builder().url("https://api.alternative.me/fng/").build();
 
@@ -236,10 +269,16 @@ public class HomeFragment extends Fragment {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                if (call.isCanceled()) return;
-                if (response.isSuccessful() && response.body() != null) {
+                String rawBody;
+                boolean ok;
+                try (Response res = response) {
+                    if (call.isCanceled()) return;
+                    ok = res.isSuccessful();
+                    rawBody = res.body() != null ? res.body().string() : "";
+                }
+                if (ok && !rawBody.isEmpty()) {
                     try {
-                        JSONObject jsonObject = new JSONObject(response.body().string());
+                        JSONObject jsonObject = new JSONObject(rawBody);
                         JSONObject dataObj = jsonObject.getJSONArray("data").getJSONObject(0);
 
                         int score = Integer.parseInt(dataObj.getString("value"));
@@ -248,6 +287,7 @@ public class HomeFragment extends Fragment {
                         homeCachePrefs.edit()
                                 .putInt("fg_score", score)
                                 .putString("fg_text", classification)
+                                .putLong("fg_saved_at_ms", System.currentTimeMillis())
                                 .apply();
 
                         if (getActivity() != null && isAdded()) {
@@ -293,6 +333,11 @@ public class HomeFragment extends Fragment {
     }
 
     private void fetchGlobalMarketData() {
+        long lastGlobalFetch = homeCachePrefs.getLong("global_saved_at_ms", 0L);
+        if (homeCachePrefs.getString("global_cap", null) != null
+                && (System.currentTimeMillis() - lastGlobalFetch) < OVERVIEW_CACHE_TTL_MS) {
+            return;
+        }
         if (globalCall != null) globalCall.cancel();
         OkHttpClient client = RetrofitClient.getCoinGeckoHttpClient();
         Request request = new Request.Builder().url("https://api.coingecko.com/api/v3/global").build();
@@ -308,10 +353,16 @@ public class HomeFragment extends Fragment {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                if (call.isCanceled()) return;
-                if (response.isSuccessful() && response.body() != null) {
+                String rawBody;
+                boolean ok;
+                try (Response res = response) {
+                    if (call.isCanceled()) return;
+                    ok = res.isSuccessful();
+                    rawBody = res.body() != null ? res.body().string() : "";
+                }
+                if (ok && !rawBody.isEmpty()) {
                     try {
-                        JSONObject jsonObject = new JSONObject(response.body().string());
+                        JSONObject jsonObject = new JSONObject(rawBody);
                         JSONObject dataObj = jsonObject.getJSONObject("data");
 
                         double totalMarketCap = dataObj.getJSONObject("total_market_cap").getDouble("usd");
@@ -326,7 +377,8 @@ public class HomeFragment extends Fragment {
 
                         SharedPreferences.Editor editor = homeCachePrefs.edit()
                                 .putString("global_cap", capStr)
-                                .putString("global_vol", volStr);
+                                .putString("global_vol", volStr)
+                                .putLong("global_saved_at_ms", System.currentTimeMillis());
                         if (!Double.isNaN(capChange24h)) {
                             editor.putFloat("global_cap_chg", (float) capChange24h);
                         }

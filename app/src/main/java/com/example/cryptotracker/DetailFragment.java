@@ -1612,6 +1612,7 @@ public class DetailFragment extends Fragment {
         activeTradingViewCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                if (call.isCanceled()) return;
                 runOnUi(() -> {
                     resolvedTradingViewSymbol = "CRYPTO:" + coinSymbol + "USD";
                     loadTradingViewHtml(resolvedTradingViewSymbol);
@@ -1621,14 +1622,17 @@ public class DetailFragment extends Fragment {
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
                 String matched = null;
-                if (response.isSuccessful() && response.body() != null) {
-                    try {
-                        JSONObject root = new JSONObject(response.body().string());
-                        JSONArray tickers = root.optJSONArray("tickers");
-                        if (tickers != null) {
-                            matched = findBestTradingViewSymbol(tickers);
-                        }
-                    } catch (Exception ignored) {}
+                try (Response res = response) {
+                    if (call.isCanceled()) return;
+                    if (res.isSuccessful() && res.body() != null) {
+                        try {
+                            JSONObject root = new JSONObject(res.body().string());
+                            JSONArray tickers = root.optJSONArray("tickers");
+                            if (tickers != null) {
+                                matched = findBestTradingViewSymbol(tickers);
+                            }
+                        } catch (Exception ignored) {}
+                    }
                 }
                 final String finalSymbol = matched != null ? matched : ("CRYPTO:" + coinSymbol + "USD");
                 runOnUi(() -> {
@@ -1811,6 +1815,17 @@ public class DetailFragment extends Fragment {
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        if (activeSource >= SOURCE_BINANCE && activeSource <= SOURCE_GATEIO && activeWebSocket == null) {
+            startRealtimeFeed();
+        }
+        if (wvChart != null) {
+            wvChart.onResume();
+        }
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         if (activeSource == SOURCE_COINGECKO && !isPollingActive) {
@@ -1823,6 +1838,15 @@ public class DetailFragment extends Fragment {
         super.onPause();
         isPollingActive = false;
         mainHandler.removeCallbacks(coinGeckoPollRunnable);
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopRealtimeFeed();
+        if (wvChart != null) {
+            wvChart.onPause();
+        }
     }
 
     @Override

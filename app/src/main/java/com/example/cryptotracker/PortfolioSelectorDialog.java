@@ -46,7 +46,9 @@ public class PortfolioSelectorDialog {
                 privacyHidden,
                 portfolioId -> {
                     sharedViewModel.selectPortfolio(portfolioId);
-                    dialog.dismiss();
+                    if (AuthPasswordDialogs.isContextValid(context) && dialog.isShowing()) {
+                        dialog.dismiss();
+                    }
                 },
                 portfolio -> showNameDialog(context, "Đổi tên danh mục", portfolio.getName(), portfolio.getDescription(),
                         (name, desc) -> sharedViewModel.renamePortfolio(portfolio.getId(), name, desc, (ok, msg) -> {
@@ -86,16 +88,23 @@ public class PortfolioSelectorDialog {
                 items.addAll(portfolios);
             }
             int realPortfolioCount = portfolios != null ? portfolios.size() : 0;
+            android.view.ViewGroup.LayoutParams lp = rvOptions.getLayoutParams();
+            if (lp != null) {
+                int maxPx = Math.round(320f * context.getResources().getDisplayMetrics().density);
+                lp.height = items.size() > 5 ? maxPx : android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+                rvOptions.setLayoutParams(lp);
+            }
             adapter.submitList(items, sharedViewModel.getCurrentSelectedPortfolioIdValue(), realPortfolioCount);
         };
 
         btnCreate.setOnClickListener(v ->
                 showNameDialog(context, "Tạo danh mục mới", "", "", (name, desc) ->
                         sharedViewModel.createPortfolio(name, desc, (ok, msg) -> {
+                            if (!AuthPasswordDialogs.isContextValid(context)) return;
                             if (msg != null && !msg.isEmpty()) {
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show();
                             }
-                            if (ok) dialog.dismiss();
+                            if (ok && dialog.isShowing()) dialog.dismiss();
                         })
                 )
         );

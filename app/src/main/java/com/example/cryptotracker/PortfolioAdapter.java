@@ -87,6 +87,7 @@ public class PortfolioAdapter extends RecyclerView.Adapter<PortfolioAdapter.Hold
             double newPrice = entry.getValue();
             double oldPrice = asset.getCurrentPrice();
             if (newPrice <= 0 || oldPrice == newPrice) continue;
+            if (oldPrice > 0 && (newPrice > oldPrice * 4.0 || newPrice < oldPrice * 0.25)) continue;
 
             lastUpdateMap.put(binanceSym, now);
             String payload = (oldPrice > 0 && newPrice < oldPrice) ? "PRICE_DOWN" : "PRICE_UP";
@@ -137,6 +138,11 @@ public class PortfolioAdapter extends RecyclerView.Adapter<PortfolioAdapter.Hold
 
         // Cách B: Bấm vào dòng mở thẳng DetailFragment (biểu đồ nến), bấm icon bút để sửa/mua thêm/xóa
         holder.itemView.setOnClickListener(v -> {
+            androidx.navigation.NavController nav = Navigation.findNavController(v);
+            if (nav.getCurrentDestination() != null
+                    && nav.getCurrentDestination().getId() == R.id.detailFragment) {
+                return;
+            }
             Bundle bundle = new Bundle();
             bundle.putString("coinId", asset.getCoinId());
             bundle.putString("coinName", asset.getCoinName());
@@ -149,7 +155,7 @@ public class PortfolioAdapter extends RecyclerView.Adapter<PortfolioAdapter.Hold
             bundle.putDouble("coinVolume24h", asset.getTotalVolume24h());
             bundle.putDouble("coinMarketCap", asset.getMarketCap());
             bundle.putInt("coinRank", asset.getMarketCapRank());
-            Navigation.findNavController(v).navigate(R.id.detailFragment, bundle);
+            nav.navigate(R.id.detailFragment, bundle);
         });
 
         holder.btnEdit.setOnClickListener(v -> editClickListener.onEdit(asset));

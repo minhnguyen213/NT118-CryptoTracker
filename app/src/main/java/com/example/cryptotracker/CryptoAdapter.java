@@ -7,10 +7,13 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.navigation.NavController;
+import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoViewHolder> {
@@ -45,7 +48,7 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
         for (int i = 0; i < coinList.size(); i++) {
             String sym = coinList.get(i).getSymbol();
             if (sym == null || sym.isEmpty()) continue;
-            String binanceSymbol = sym.toUpperCase() + "USDT";
+            String binanceSymbol = sym.toUpperCase(Locale.US) + "USDT";
             // Ưu tiên coin vốn hóa lớn hơn đứng đầu danh sách nếu có token nhỏ trùng mã
             if (!symbolToIndexMap.containsKey(binanceSymbol)) {
                 symbolToIndexMap.put(binanceSymbol, i);
@@ -63,16 +66,20 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
     public void updatePriceRealTime(String binanceSymbol, double newPrice) {
         Integer index = symbolToIndexMap.get(binanceSymbol);
         if (index != null && index < coinList.size()) {
-            long currentTime = System.currentTimeMillis();
-            if (lastUpdateMap.containsKey(binanceSymbol)) {
-                if (currentTime - lastUpdateMap.get(binanceSymbol) < 1000) {
-                    return;
-                }
-            }
-            lastUpdateMap.put(binanceSymbol, currentTime);
-
             CryptoCoin coin = coinList.get(index);
             double oldPrice = coin.getCurrentPrice();
+
+            // Chặn ghi đè nhầm giá khi lọc/sắp xếp làm một token nhỏ trùng mã đứng đầu danh sách
+            if (oldPrice > 0 && (newPrice > oldPrice * 4.0 || newPrice < oldPrice * 0.25)) {
+                return;
+            }
+
+            long currentTime = System.currentTimeMillis();
+            Long lastTime = lastUpdateMap.get(binanceSymbol);
+            if (lastTime != null && currentTime - lastTime < 1000L) {
+                return;
+            }
+            lastUpdateMap.put(binanceSymbol, currentTime);
 
             if (oldPrice == newPrice) return;
 
@@ -113,19 +120,20 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
     @Override
     public void onBindViewHolder(@NonNull CryptoViewHolder holder, int position) {
         CryptoCoin coin = coinList.get(position);
+        String safeSym = coin.getSymbol() != null ? coin.getSymbol().toUpperCase(Locale.US) : "";
 
-        holder.tvCoinSymbol.setText(coin.getSymbol().toUpperCase());
-        holder.tvCoinName.setText(coin.getName());
+        holder.tvCoinSymbol.setText(safeSym);
+        holder.tvCoinName.setText(coin.getName() != null ? coin.getName() : safeSym);
         holder.tvCoinVolume.setText(formatShortVolume(coin.getTotalVolume()));
         holder.tvCoinPrice.setText(formatPrice(coin.getCurrentPrice()));
         holder.tvCoinPrice.setTextColor(COLOR_PRICE_DEFAULT);
 
         double change = coin.getPriceChangePercentage24h();
         if (change >= 0) {
-            holder.tvCoinChange.setText(String.format("+%.2f%%", change));
+            holder.tvCoinChange.setText(String.format(Locale.US, "+%.2f%%", change));
             holder.tvCoinChange.setBackgroundResource(R.drawable.bg_change_up);
         } else {
-            holder.tvCoinChange.setText(String.format("%.2f%%", change));
+            holder.tvCoinChange.setText(String.format(Locale.US, "%.2f%%", change));
             holder.tvCoinChange.setBackgroundResource(R.drawable.bg_change_down);
         }
 
@@ -136,10 +144,15 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
                 .into(holder.ivCoinLogo);
 
         holder.itemView.setOnClickListener(v -> {
+            NavController nav = Navigation.findNavController(v);
+            if (nav.getCurrentDestination() != null
+                    && nav.getCurrentDestination().getId() == R.id.detailFragment) {
+                return;
+            }
             android.os.Bundle bundle = new android.os.Bundle();
             bundle.putString("coinId", coin.getId());
-            bundle.putString("coinName", coin.getName());
-            bundle.putString("coinSymbol", coin.getSymbol().toUpperCase());
+            bundle.putString("coinName", coin.getName() != null ? coin.getName() : safeSym);
+            bundle.putString("coinSymbol", safeSym);
             bundle.putDouble("coinPrice", coin.getCurrentPrice());
             bundle.putString("coinImage", coin.getImageUrl());
             bundle.putDouble("coinChange24h", coin.getPriceChangePercentage24h());
@@ -149,30 +162,30 @@ public class CryptoAdapter extends RecyclerView.Adapter<CryptoAdapter.CryptoView
             bundle.putDouble("coinMarketCap", coin.getMarketCap());
             bundle.putInt("coinRank", coin.getMarketCapRank());
 
-            androidx.navigation.Navigation.findNavController(v).navigate(R.id.detailFragment, bundle);
+            nav.navigate(R.id.detailFragment, bundle);
         });
     }
 
     private String formatPrice(double price) {
         if (price <= 0) return "$0.00";
-        if (price < 0.00001) return String.format("$%.8f", price);
-        if (price < 0.0001) return String.format("$%.7f", price);
-        if (price < 0.001) return String.format("$%.6f", price);
-        if (price < 0.01) return String.format("$%.5f", price);
-        if (price < 1.0) return String.format("$%.4f", price);
-        if (price >= 1000.0) return String.format("$%,.1f", price);
-        return String.format("$%,.2f", price);
+        if (price < 0.00001) return String.format(Locale.US, "$%.8f", price);
+        if (price < 0.0001) return String.format(Locale.US, "$%.7f", price);
+        if (price < 0.001) return String.format(Locale.US, "$%.6f", price);
+        if (price < 0.01) return String.format(Locale.US, "$%.5f", price);
+        if (price < 1.0) return String.format(Locale.US, "$%.4f", price);
+        if (price >= 1000.0) return String.format(Locale.US, "$%,.1f", price);
+        return String.format(Locale.US, "$%,.2f", price);
     }
 
     private String formatShortVolume(double volume) {
         if (volume >= 1_000_000_000) {
-            return String.format("$%.1fB", volume / 1_000_000_000.0);
+            return String.format(Locale.US, "$%.1fB", volume / 1_000_000_000.0);
         } else if (volume >= 1_000_000) {
-            return String.format("$%.1fM", volume / 1_000_000.0);
+            return String.format(Locale.US, "$%.1fM", volume / 1_000_000_000.0 * 1000.0);
         } else if (volume >= 1_000) {
-            return String.format("$%.1fK", volume / 1_000.0);
+            return String.format(Locale.US, "$%.1fK", volume / 1_000.0);
         } else {
-            return String.format("$%.0f", volume);
+            return String.format(Locale.US, "$%.0f", volume);
         }
     }
 

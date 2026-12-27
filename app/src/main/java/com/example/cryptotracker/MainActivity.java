@@ -78,16 +78,12 @@ public class MainActivity extends AppCompatActivity {
                     @Override
                     public void onSuccess(@NonNull String email) {
                         if (isFinishing() || isDestroyed()) return;
-                        sharedViewModel.syncWatchlistIfLoggedIn(true);
-                        sharedViewModel.syncPortfolioIfLoggedIn(true);
-                        sharedViewModel.notifyAuthStateChanged();
+                        sharedViewModel.onAccountAuthenticated();
                         Toast.makeText(MainActivity.this,
                                 "Đăng nhập Google thành công: " + email,
                                 Toast.LENGTH_LONG).show();
-                        if (navController != null
-                                && navController.getCurrentDestination() != null
-                                && navController.getCurrentDestination().getId() == R.id.registerFragment) {
-                            navController.navigateUp();
+                        if (navController != null) {
+                            navController.popBackStack(R.id.registerFragment, true);
                         }
                     }
 

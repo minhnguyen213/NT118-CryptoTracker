@@ -167,7 +167,13 @@ public class ProfileFragment extends Fragment {
             layoutProfileMain.setVisibility(View.VISIBLE);
         });
 
-        btnRegister.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.registerFragment));
+        btnRegister.setOnClickListener(v -> {
+            androidx.navigation.NavController nav = Navigation.findNavController(v);
+            if (nav.getCurrentDestination() != null
+                    && nav.getCurrentDestination().getId() == R.id.profileFragment) {
+                nav.navigate(R.id.registerFragment);
+            }
+        });
 
         btnLogin.setOnClickListener(v -> performLogin());
 
@@ -195,7 +201,11 @@ public class ProfileFragment extends Fragment {
                 layoutProfileMain.setVisibility(View.GONE);
                 layoutLoginForm.setVisibility(View.VISIBLE);
             } else {
-                Navigation.findNavController(v).navigate(R.id.watchlistFragment);
+                androidx.navigation.NavController nav = Navigation.findNavController(v);
+                if (nav.getCurrentDestination() != null
+                        && nav.getCurrentDestination().getId() == R.id.profileFragment) {
+                    nav.navigate(R.id.watchlistFragment);
+                }
             }
         });
 
@@ -278,8 +288,7 @@ public class ProfileFragment extends Fragment {
                                 getActivity().runOnUiThread(() -> {
                                     if (!isAdded()) return;
                                     Toast.makeText(getContext(), "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();
-                                    sharedViewModel.syncWatchlistIfLoggedIn(true);
-                                    sharedViewModel.syncPortfolioIfLoggedIn(true);
+                                    sharedViewModel.onAccountAuthenticated();
                                     checkLoginState();
                                     resetButtons(null);
                                     etEmail.setText("");

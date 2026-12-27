@@ -84,6 +84,8 @@ public class SharedViewModel extends AndroidViewModel {
     private long currentSelectedPortfolioId = Portfolio.ALL_PORTFOLIOS_ID;
     private boolean pendingOpenLoginForm = false;
     private final MutableLiveData<Boolean> authStateChangedEvent = new MutableLiveData<>(false);
+    private final java.util.concurrent.atomic.AtomicInteger authGeneration =
+            new java.util.concurrent.atomic.AtomicInteger(0);
     private long lastExtraCoinsFetchMs = 0L;
     private Call<List<CryptoCoin>> activeExtraWatchlistCall;
 
@@ -102,8 +104,8 @@ public class SharedViewModel extends AndroidViewModel {
     private int currentPage = 0;
     private long lastLoadMoreTime = 0L;
 
-    private okhttp3.Call activeSearchCall;
-    private Call<List<CryptoCoin>> activeSearchMarketCall;
+    private volatile okhttp3.Call activeSearchCall;
+    private volatile Call<List<CryptoCoin>> activeSearchMarketCall;
 
     public SharedViewModel(@NonNull Application application) {
         super(application);
@@ -270,9 +272,16 @@ public class SharedViewModel extends AndroidViewModel {
 
             @Override
             public void onResponse(@NonNull okhttp3.Call call, @NonNull okhttp3.Response response) throws IOException {
-                if (call.isCanceled()) return;
-                if (!response.isSuccessful() || response.body() == null) {
-                    int code = response.code();
+                String rawBody;
+                boolean ok;
+                int code;
+                try (okhttp3.Response res = response) {
+                    if (call.isCanceled()) return;
+                    ok = res.isSuccessful();
+                    code = res.code();
+                    rawBody = res.body() != null ? res.body().string() : "";
+                }
+                if (!ok || rawBody.isEmpty()) {
                     mainHandler.post(() -> callback.onError(
                             code == 429 ? "Tìm kiếm tạm giới hạn (429)" : "Lỗi tìm kiếm (HTTP " + code + ")",
                             trimmed
@@ -281,7 +290,7 @@ public class SharedViewModel extends AndroidViewModel {
                 }
 
                 try {
-                    JSONObject root = new JSONObject(response.body().string());
+                    JSONObject root = new JSONObject(rawBody);
                     JSONArray coinsArr = root.optJSONArray("coins");
                     if (coinsArr == null || coinsArr.length() == 0) {
                         mainHandler.post(() -> callback.onResults(new ArrayList<>(), trimmed));
@@ -304,9 +313,15 @@ public class SharedViewModel extends AndroidViewModel {
                         return;
                     }
 
+                    if (call.isCanceled()) return;
                     ApiService apiService = RetrofitClient.getClient().create(ApiService.class);
-                    activeSearchMarketCall = apiService.getCoinsByIds("usd", idsBuilder.toString(), "market_cap_desc", false);
-                    activeSearchMarketCall.enqueue(new Callback<List<CryptoCoin>>() {
+                    Call<List<CryptoCoin>> marketCall = apiService.getCoinsByIds("usd", idsBuilder.toString(), "market_cap_desc", false);
+                    activeSearchMarketCall = marketCall;
+                    if (call.isCanceled()) {
+                        marketCall.cancel();
+                        return;
+                    }
+                    marketCall.enqueue(new Callback<List<CryptoCoin>>() {
                         @Override
                         public void onResponse(@NonNull Call<List<CryptoCoin>> c, @NonNull Response<List<CryptoCoin>> marketRes) {
                             if (c.isCanceled()) return;
@@ -546,6 +561,16 @@ public class SharedViewModel extends AndroidViewModel {
         return null;
     }
 
+    public void onAccountAuthenticated() {
+        authGeneration.incrementAndGet();
+        lastExtraCoinsFetchMs = 0L;
+        resetWatchlistInMemory();
+        resetPortfolioInMemory();
+        syncWatchlistIfLoggedIn(true);
+        syncPortfolioIfLoggedIn(true);
+        notifyAuthStateChanged();
+    }
+
     public void syncWatchlistIfLoggedIn(boolean forceRefresh) {
         if (!authSessionManager.isLoggedIn()) {
             resetWatchlistInMemory();
@@ -554,14 +579,16 @@ public class SharedViewModel extends AndroidViewModel {
         if (isWatchlistLoaded && !forceRefresh) {
             return;
         }
-        if (Boolean.TRUE.equals(isWatchlistLoading.getValue())) {
+        if (!forceRefresh && Boolean.TRUE.equals(isWatchlistLoading.getValue())) {
             return;
         }
 
+        final int expectedGen = authGeneration.get();
         isWatchlistLoading.setValue(true);
         watchlistRepository.fetchWatchlist(new WatchlistRepository.FetchCallback() {
             @Override
             public void onSuccess(@NonNull List<WatchlistItem> items) {
+                if (expectedGen != authGeneration.get() || !authSessionManager.isLoggedIn()) return;
                 isWatchlistLoading.setValue(false);
                 isWatchlistLoaded = true;
                 cachedWatchlistItems.clear();
@@ -572,12 +599,14 @@ public class SharedViewModel extends AndroidViewModel {
 
             @Override
             public void onSessionExpired() {
+                if (expectedGen != authGeneration.get()) return;
                 isWatchlistLoading.setValue(false);
                 handleWatchlistSessionExpired();
             }
 
             @Override
             public void onError(@NonNull String message) {
+                if (expectedGen != authGeneration.get() || !authSessionManager.isLoggedIn()) return;
                 isWatchlistLoading.setValue(false);
                 Log.w(TAG, "Fetch watchlist error: " + message);
                 statusMessage.setValue(message);
@@ -586,6 +615,7 @@ public class SharedViewModel extends AndroidViewModel {
     }
 
     public void clearWatchlistOnLogout() {
+        authGeneration.incrementAndGet();
         authSessionManager.clearSession();
         resetWatchlistInMemory();
         resetPortfolioInMemory();
@@ -622,6 +652,7 @@ public class SharedViewModel extends AndroidViewModel {
     }
 
     private void handleWatchlistSessionExpired() {
+        authGeneration.incrementAndGet();
         authSessionManager.clearSession();
         resetWatchlistInMemory();
         resetPortfolioInMemory();
@@ -995,14 +1026,16 @@ public class SharedViewModel extends AndroidViewModel {
         if (isPortfolioLoaded && !forceRefresh) {
             return;
         }
-        if (Boolean.TRUE.equals(isPortfolioLoading.getValue())) {
+        if (!forceRefresh && Boolean.TRUE.equals(isPortfolioLoading.getValue())) {
             return;
         }
 
+        final int expectedGen = authGeneration.get();
         isPortfolioLoading.setValue(true);
         portfolioRepository.fetchAll(new PortfolioRepository.FullSyncCallback() {
             @Override
             public void onSuccess(@NonNull PortfolioRepository.FullPortfolioSnapshot snapshot) {
+                if (expectedGen != authGeneration.get() || !authSessionManager.isLoggedIn()) return;
                 isPortfolioLoading.setValue(false);
                 isPortfolioLoaded = true;
                 cachedPortfolios.clear();
@@ -1019,12 +1052,14 @@ public class SharedViewModel extends AndroidViewModel {
 
             @Override
             public void onSessionExpired() {
+                if (expectedGen != authGeneration.get()) return;
                 isPortfolioLoading.setValue(false);
                 handleWatchlistSessionExpired();
             }
 
             @Override
             public void onError(@NonNull String message) {
+                if (expectedGen != authGeneration.get() || !authSessionManager.isLoggedIn()) return;
                 isPortfolioLoading.setValue(false);
                 Log.w(TAG, "Fetch portfolio error: " + message);
                 statusMessage.setValue(message);
@@ -1625,7 +1660,9 @@ public class SharedViewModel extends AndroidViewModel {
                                          Map<String, CryptoCoin> marketBySymbol) {
         CryptoCoin found = marketById.get(h.getCoinId());
         if (found == null) found = extraWatchlistMarketCoins.get(h.getCoinId());
-        if (found == null) found = marketBySymbol.get(h.getCoinSymbol());
+        if (found == null && h.getCoinId().startsWith("sym:")) {
+            found = marketBySymbol.get(h.getCoinSymbol());
+        }
         return found;
     }
 
